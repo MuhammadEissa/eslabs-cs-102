@@ -1,0 +1,48 @@
+Lab 03 — CIS baselines on Windows Server and Ubuntu: worksheet
+
+Follow the Lab 03 lesson, then copy this template into your answer and fill every field. Part A uses your route; Parts B and C use the evidence pack on both routes (lab03_baseline.json and lab03_assessment.json). Keep the IDs so your instructor can find each answer. Paste commands and their output as text. No screenshots or file uploads.
+
+Route used (delete one): Tool route / Evidence pack
+Tool route only: Windows Server version and build, Ubuntu version (lsb_release -a):
+Evidence pack only: jq version (jq --version), or the spreadsheet you used:
+Sector column used for Part C (delete one): banking_mapping / healthcare_mapping (ADHICS)
+
+PART A — Apply and evidence the baseline (O3.1)
+A1. Tool route: the Step 5 table for each VM (control ID | expected | before | after | meets the rule?), with the Step 1/2 and Step 5 command output pasted below each table.
+Evidence pack: the P2 table for one Windows host and one Ubuntu host (control ID | expected | evidence line | meets the rule? | command you would run to check it).
+Windows table:
+Ubuntu table:
+One control where the configured value and the effective value can differ, and how you checked the effective value:
+
+PART B — Drift analysis on the evidence pack (O3.2; paste the command or comparison AND its output for each)
+B1. Per host: drift (control IDs) | compliant by exception | not evidenced | compliance % (assessment rule):
+B2. Each exception in the register: does it make its result compliant by exception on the assessment date? Why?
+B3. Systemic drift: the controls, the most likely root cause of each, and the one change that fixes it on every host:
+B4. The five drift findings you would fix first, in order, each with a one-line justification (severity, host role, exposure):
+1.
+2.
+3.
+4.
+5.
+B5. Drift detection method. Tool route: the Step 6 change, the Compare-Object / diff output and how you restored the baseline. Evidence pack: your P3 and P5 commands, and how you classified the CHECK BY HAND and NO VALUE rows:
+
+PART C — Regulatory evidence (O3.3)
+C1. Five drift findings from B1 (control | mapping from your sector's column | evidence an examiner would expect once it is fixed):
+1.
+2.
+3.
+4.
+5.
+The five kinds of evidence a baseline programme must be able to show:
+
+CHECKPOINT QUESTIONS (two to four sentences each)
+1. What is the difference between a benchmark and a baseline? Why does the bank's baseline not copy a CIS Benchmark word for word?
+2. Why does the baseline say "5 or fewer, but not 0" for the account lockout threshold, rather than simply "5 or fewer"?
+3. Why does a setting in 00-vendor.conf beat the same setting in 01-baseline.conf? Which command shows the value the SSH server actually uses?
+4. Why does a /etc/shadow mode of 600 meet "640 or more restrictive" while 644 and 660 do not?
+5. An exception's status is approved but its expiry date has passed. What is the result, and who should act?
+6. Why is "not evidenced" kept separate from drift? What would you do about it?
+7. One control drifts on every host of a platform. What does that tell you that a single-host drift does not, and why does it matter for servers built next month?
+8. Which Windows setting from this baseline must be enabled before the Session 04 process hunts can see command lines in event 4688?
+
+Confirmation: I changed and assessed only my own lab VMs (or worked only on the evidence pack) and restored my snapshots or the baseline after the drill (yes/no):

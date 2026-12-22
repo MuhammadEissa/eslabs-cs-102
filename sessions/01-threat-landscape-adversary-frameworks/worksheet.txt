@@ -1,0 +1,49 @@
+Lab 01 — Sector threat profile in ATT&CK Navigator: worksheet
+
+Follow the Lab 01 lesson (tool route in ATT&CK Navigator, or the evidence-pack route with the ATT&CK website), then copy this template into your answer and fill every field. Both routes use lab01_breach_report.txt. Keep the IDs so your instructor can find each answer. Paste text only: layer extracts, tables and sentences. No screenshots or file uploads.
+
+Route used (delete one): Tool route / Evidence pack
+ATT&CK version you mapped against (for example the version shown on attack.mitre.org or in your layer):
+Tool route only: Navigator version (About panel):
+Evidence pack only: the tool you used for the tables (spreadsheet or worksheet):
+
+PART A — Mapping the report (O1.1). One row for each of the seven graded paragraphs: v19 tactic, technique or sub-technique ID and name, and the sentence from the paragraph that proves it. A second technique may follow a semicolon, with its own quote.
+P03 | tactic: | technique ID and name: | evidence (quote): 
+P04 | tactic: | technique ID and name: | evidence (quote): 
+P05 | tactic: | technique ID and name: | evidence (quote): 
+P06 | tactic: | technique ID and name: | evidence (quote): 
+P08 | tactic: | technique ID and name: | evidence (quote): 
+P10 | tactic: | technique ID and name: | evidence (quote): 
+P11 | tactic: | technique ID and name: | evidence (quote): 
+
+PART B — Sector threat profile (O1.3)
+Sector (delete one): UAE retail bank / UAE hospital
+Scope (one sentence: organisation type and most important assets):
+Sources (at least two besides the report: title, publisher, date):
+1.
+2.
+Scored techniques (at least 10; tool route: paste the Step 5 extract of your profile layer; evidence pack: paste your table). For each: technique ID and name, tactic, prevalence, relevance, impact, detection gap, total, sources:
+
+Assumptions you made when scoring:
+Top five (rank · technique ID and name · score · data source · detection exists: yes/no/partly · mitigation):
+1.
+2.
+3.
+4.
+5.
+
+PART C — Kill Chain and Diamond (O1.2)
+C1. Kill Chain grouping (phase · paragraph IDs), any paragraph that does not fit and why, the earliest realistic stopping point and its course of action:
+C2. Diamond for the P03 event (Adversary · Capability · Infrastructure · Victim) and one pivot (from corner -> to corner · data source · expected result):
+C3. Which model for (a) the board briefing, (b) clustering with other intrusions, (c) planning new detections, and why (three sentences):
+
+CHECKPOINT QUESTIONS (two to four sentences each)
+1. Stealth versus Defense Impairment, with one example of each from the report:
+2. The paragraph that could be Initial Access or Execution, your choice and the deciding sentence:
+3. When to map to a parent technique instead of a sub-technique, with an example from your work:
+4. Mapping P07 from "tcp/443" alone: which CISA mistake type, and which sentence actually supports the mapping:
+5. Two techniques found in almost any bank or hospital profile, and one specific to your sector:
+6. The empty Diamond corner and why the model still helps:
+7. One root-cause control, with the Kill Chain phase and ATT&CK tactic where it would have broken the intrusion:
+
+Confirmation: every ID was checked on attack.mitre.org (date), and I did not look up, resolve or contact any address or domain in the report (yes/no):

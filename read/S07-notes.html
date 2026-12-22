@@ -1,0 +1,883 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Session 07 notes | Cybersecurity 102</title><meta name="description" content="Session 07: Incident Response &amp; Forensics Fundamentals"><link rel="icon" href="../assets/icon.png"><link rel="stylesheet" href="../assets/read.css"></head><body><div class="bar"><div><a href="../index.html">Cybersecurity 102</a><a href="https://github.com/MuhammadEissa/eslabs-cs-102/blob/main/sessions/07-incident-response-forensics-fundamentals/notes.md">View on GitHub</a></div></div><main><p class="ses">Session 07: Incident Response &amp; Forensics Fundamentals</p><h1>Session 07 notes</h1><h2 id="learning-objectives">Learning objectives</h2>
+<p>By the end of the session, the learner will be able to:</p>
+<ul>
+<li><strong>O7.1 — Summarise how NIST SP 800-61r3 maps incident response
+activities to the CSF 2.0 functions</strong> (Understand).</li>
+<li><strong>O7.2 — Acquire and hash volatile and disk evidence with
+chain-of-custody records</strong> (Apply).</li>
+<li><strong>O7.3 — Construct an incident timeline from host and log
+artefacts</strong> (Analyse).</li>
+</ul>
+<p><strong>Alignment.</strong> NICE Framework Work Role PD-WRL-003
+Incident Response · CompTIA CySA+ CS0-004 Domain 3.0 Incident Response
+and Management, used as the reference blueprint (this course is not
+CySA+ exam preparation) · NIST SP 800-61 Rev. 3 and the NIST
+Cybersecurity Framework (CSF) 2.0 Respond (RS) and Recover (RC)
+functions · RFC 3227 on evidence collection · NIST SP 800-86 on forensic
+techniques · MITRE ATT&amp;CK v19 for describing attacker behaviour.</p>
+<p><strong>Where this session sits.</strong> Session 04 taught you to
+find suspicious activity in a SIEM and to triage an alert. Session 06
+dealt with the weaknesses attackers use to get in. This session starts
+at the moment an alert becomes an incident: someone must decide what
+happened, preserve the evidence before it disappears, prove that the
+evidence has not changed, and reconstruct the attacker's actions in
+order. The lab has two routes: simulate a small intrusion on your own
+Ubuntu VM, then acquire, hash and investigate it; or work from a
+synthetic evidence pack from the fictional Gulf Meridian Bank, with four
+artefact exports and one evidence file to hash.</p>
+<h2 id="1-incident-response-in-nist-sp-800-61-rev-3">1. Incident
+response in NIST SP 800-61 Rev. 3</h2>
+<p>For more than a decade, many incident response teams learned the
+four-phase life cycle of NIST SP 800-61 Rev. 2: preparation; detection
+and analysis; containment, eradication and recovery; and post-incident
+activity. In April 2025 NIST replaced it with SP 800-61 Rev. 3,
+<em>Incident Response Recommendations and Considerations for
+Cybersecurity Risk Management: A CSF 2.0 Community Profile</em> (Nelson
+et al., 2025).</p>
+<p>The revision explains why the old model no longer fits. When Rev. 2
+was written, "incidents were relatively rare, the scope of most
+incidents was narrow and well-defined, and incident response and
+recovery was usually completed within a day or two." Today, "incidents
+occur frequently and cause far more damage", recovery "often takes weeks
+or months", and incident response "is now considered a critical part of
+cybersecurity risk management that should be integrated across
+organizational operations" (Nelson et al., 2025).</p>
+<p>Rev. 3 therefore describes incident response through the six
+functions of CSF 2.0:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>CSF 2.0 function</th>
+<th>Rev. 3 definition (abridged)</th>
+<th>Role in incident response</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Govern (GV)</td>
+<td>Risk management strategy, expectations and policy are established,
+communicated and monitored</td>
+<td>Preparation: policies, roles, authority to act</td>
+</tr>
+<tr class="even">
+<td>Identify (ID)</td>
+<td>Current cybersecurity risks are understood</td>
+<td>Preparation: asset and risk knowledge; the
+<strong>Improvement</strong> category (ID.IM) receives lessons learned
+from every function</td>
+</tr>
+<tr class="odd">
+<td>Protect (PR)</td>
+<td>Safeguards are used</td>
+<td>Preparation: controls that prevent incidents or limit their
+impact</td>
+</tr>
+<tr class="even">
+<td>Detect (DE)</td>
+<td>Possible attacks and compromises are found and analysed</td>
+<td>Incident response: detection, analysis, declaring an incident</td>
+</tr>
+<tr class="odd">
+<td>Respond (RS)</td>
+<td>Actions regarding a detected incident are taken</td>
+<td>Incident response: management, analysis, reporting, containment and
+eradication</td>
+</tr>
+<tr class="even">
+<td>Recover (RC)</td>
+<td>Assets and operations affected by an incident are restored</td>
+<td>Incident response: restoration and recovery communication</td>
+</tr>
+</tbody>
+</table></div>
+<p>The model has three levels. Govern, Identify and Protect are
+"preparation activities" that "are not part of the incident response
+itself" but support it. Detect, Respond and Recover are the incident
+response. Between them, continuous improvement runs through the
+Improvement category (ID.IM): "Lessons learned from performing all
+activities in all Functions are fed into Improvement, and those lessons
+are analyzed, prioritized, and used to inform all of the Functions"
+(Nelson et al., 2025).</p>
+<p>Rev. 3 also maps the old phases to the new functions, which helps
+when your organisation's playbooks still use the old names:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Rev. 2 phase</th>
+<th>CSF 2.0 functions in Rev. 3</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Preparation</td>
+<td>Govern; Identify (all categories); Protect</td>
+</tr>
+<tr class="even">
+<td>Detection and analysis</td>
+<td>Detect; Identify (Improvement)</td>
+</tr>
+<tr class="odd">
+<td>Containment, eradication and recovery</td>
+<td>Respond; Recover; Identify (Improvement)</td>
+</tr>
+<tr class="even">
+<td>Post-incident activity</td>
+<td>Identify (Improvement)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Notice the last row. Post-incident activity is no longer a phase at
+the end; improvement happens whenever a lesson is learned, including in
+the middle of an incident. NIST also says organisations "should use the
+incident response life cycle framework or model that suits them best"
+(Nelson et al., 2025). Rev. 3 is a profile of recommendations, not a
+mandatory procedure.</p>
+<p>Rev. 3 lists recommendations against CSF 2.0 subcategories. The ones
+this session's lab exercises are in the Respond function:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Subcategory</th>
+<th>Outcome (CSF 2.0 wording)</th>
+<th>What you do in Lab 07</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>RS.MA-02</td>
+<td>Incident reports are triaged and validated</td>
+<td>Confirm the alert describes a real incident</td>
+</tr>
+<tr class="even">
+<td>RS.AN-03</td>
+<td>Analysis is performed to establish what has taken place during an
+incident and the root cause of the incident</td>
+<td>Build the timeline; Rev. 3's first recommendation is to "determine
+the sequence of events"</td>
+</tr>
+<tr class="odd">
+<td>RS.AN-06</td>
+<td>Actions performed during an investigation are recorded, and the
+records' integrity and provenance are preserved</td>
+<td>Keep an investigation log and a chain-of-custody record</td>
+</tr>
+<tr class="even">
+<td>RS.AN-07</td>
+<td>Incident data and metadata are collected, and their integrity and
+provenance are preserved</td>
+<td>Acquire evidence and hash it</td>
+</tr>
+<tr class="odd">
+<td>RS.AN-08</td>
+<td>An incident's magnitude is estimated and validated</td>
+<td>Look for persistence and other affected assets</td>
+</tr>
+<tr class="even">
+<td>RS.MI-01, RS.MI-02</td>
+<td>Incidents are contained; incidents are eradicated</td>
+<td>Recommend containment and eradication from the timeline</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="2-from-alert-to-incident-triage-and-scoping">2. From alert to
+incident: triage and scoping</h2>
+<p>Not every alert is an incident. CSF 2.0 places the decision in
+Detect: DE.AE-08, "Incidents are declared when adverse events meet the
+defined incident criteria." The criteria belong in the incident response
+plan, written in advance, so that the decision is not improvised at 2
+a.m. Typical criteria include confirmed unauthorised access, confirmed
+data leaving the organisation, malware on a server, or any event
+affecting a regulated service.</p>
+<p>Once an incident is declared, Respond starts with management (RS.MA):
+triage and validate the report (RS.MA-02), categorise and prioritise it
+(RS.MA-03), and escalate when needed (RS.MA-04). Triage at this stage
+answers four questions quickly:</p>
+<ol type="1">
+<li><strong>What is affected?</strong> Hosts, accounts, data and
+business services named so far.</li>
+<li><strong>Is it still happening?</strong> An active attacker changes
+every other decision: evidence collection and containment become
+urgent.</li>
+<li><strong>How bad could it be?</strong> The data involved (customer,
+card, health), the regulatory consequences and the business impact.</li>
+<li><strong>Who must know?</strong> The incident lead, the system owner,
+legal and compliance, and, where the incident criteria say so,
+regulators and law enforcement.</li>
+</ol>
+<p><strong>Scope expands.</strong> The first host is rarely the only
+one. Rev. 3's recommendation under RS.AN-08 is to "look for indicators
+of compromise, evidence of persistence, and other signs of an incident
+on both the assets known to be targeted and other potential targets",
+and it warns that skipping this step can let an incident "continue
+indefinitely on other targets" (Nelson et al., 2025). Your timeline is
+the main tool for scoping: every account, address and file the attacker
+touched is a lead to search for elsewhere.</p>
+<p><strong>Containment versus evidence.</strong> Pulling the network
+cable stops an attacker but also destroys volatile evidence and may tip
+off an attacker on other hosts. RFC 3227 is blunt about one action:
+"Don't shutdown until you've completed evidence collection" (Brezinski
+&amp; Killalea, 2002). The incident lead balances business harm against
+investigative value; the analyst's job is to tell the lead what will be
+lost by each option.</p>
+<h2 id="3-evidence-and-the-order-of-volatility">3. Evidence and the
+order of volatility</h2>
+<p>Rev. 3 notes that formal evidence handling with chain of custody
+"might not be performed for every incident", but that "collected
+incident data is still considered evidence" (Nelson et al., 2025). Treat
+everything you collect as if it might end up in front of a regulator, an
+insurer or a court: you rarely know at the start.</p>
+<p>Evidence fades at different speeds. RFC 3227, <em>Guidelines for
+Evidence Collection and Archiving</em> (BCP 55), tells collectors to
+"proceed from the volatile to the less volatile" and gives an example
+order (Brezinski &amp; Killalea, 2002):</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Order</th>
+<th>Evidence (RFC 3227 example)</th>
+<th>Why it disappears</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td>Registers, cache</td>
+<td>Change every instruction</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>Routing table, ARP cache, process table, kernel statistics,
+memory</td>
+<td>Change constantly; lost at power-off</td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td>Temporary file systems</td>
+<td>Cleared on reboot or by the system</td>
+</tr>
+<tr class="even">
+<td>4</td>
+<td>Disk</td>
+<td>Persistent, but overwritten as the system runs</td>
+</tr>
+<tr class="odd">
+<td>5</td>
+<td>Remote logging and monitoring data relevant to the system</td>
+<td>Kept elsewhere, subject to retention</td>
+</tr>
+<tr class="even">
+<td>6</td>
+<td>Physical configuration, network topology</td>
+<td>Changes slowly</td>
+</tr>
+<tr class="odd">
+<td>7</td>
+<td>Archival media</td>
+<td>Most stable</td>
+</tr>
+</tbody>
+</table></div>
+<p>In practice, analysts rarely capture CPU registers. The working
+sequence on a live Windows or Linux server is: record the time and the
+system clock; capture memory if your tools and policy allow; capture
+<strong>volatile system state</strong> (running processes with their
+paths and parents, network connections with owning processes, logged-on
+users, scheduled tasks and services); then acquire disk evidence; then
+collect logs from central systems. Each step changes the system a
+little, because running a command creates a process and uses memory. Use
+trusted tools from your own media, write output to external media rather
+than the suspect disk, and record every command you ran and when.</p>
+<p><strong>Remote logs are evidence too, and attackers know it.</strong>
+The case study below and the lab both include an attacker clearing logs
+on the host. Logs forwarded to a SIEM as they are written survive that;
+logs that exist only on the host do not. Central log collection is
+therefore an incident response control, not just a monitoring one.</p>
+<h2 id="4-acquisition-live-data-memory-and-disks">4. Acquisition: live
+data, memory and disks</h2>
+<p>NIST SP 800-86, <em>Guide to Integrating Forensic Techniques into
+Incident Response</em>, describes a four-phase forensic process: "data
+collection, examination, analysis, and reporting" (Kent et al., 2006).
+Collection is where most avoidable mistakes happen, because a mistake
+there cannot be undone.</p>
+<p><strong>Live response (volatile data).</strong> On a running system,
+built-in or trusted tools capture the volatile state as text: process
+lists, network connections, logged-on users, scheduled tasks. The output
+is small, quick to collect and easy to hash. It is also the only record
+of what was running at that moment. The Lab 07 evidence file is an
+example of such a capture.</p>
+<p><strong>Memory acquisition.</strong> A full memory image captures
+everything in RAM, including processes hidden from ordinary tools,
+decrypted data and network artefacts. It needs a dedicated acquisition
+tool approved by your organisation, enough external storage for the
+whole of RAM, and care: the tool itself occupies memory. This course
+does not require a memory image; your instructor may demonstrate
+one.</p>
+<p><strong>Disk acquisition.</strong> SP 800-86 distinguishes two
+techniques (Kent et al., 2006):</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Technique</th>
+<th>What it copies</th>
+<th>Trade-off</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Logical backup</td>
+<td>"The directories and files of a logical volume"</td>
+<td>Quick and small, but "does not capture other data that may be
+present on the media, such as deleted files or residual data stored in
+slack space"</td>
+</tr>
+<tr class="even">
+<td>Bit stream imaging (disk imaging)</td>
+<td>"A bit-for-bit copy of the original media, including free space and
+slack space"</td>
+<td>Complete, but needs more storage and time</td>
+</tr>
+</tbody>
+</table></div>
+<p>SP 800-86 advises that where "evidence may be needed for prosecution
+or disciplinary actions, the analyst should get a bit stream image of
+the original media, label the original media, and store it securely as
+evidence", and that all later analysis should use the copy (Kent et al.,
+2006). When imaging media taken out of a system, a
+<strong>write-blocker</strong> ("a hardware or software-based tool that
+prevents a computer from writing to computer storage media connected to
+it") protects the original from accidental change.</p>
+<p><strong>Cloud and virtual machines.</strong> For a virtual machine, a
+hypervisor snapshot or an exported disk can serve as the disk evidence,
+and the provider's logs as the remote evidence. Record exactly how each
+was produced: a snapshot taken by an administrator through a console is
+evidence only if you can say who took it, when and how.</p>
+<h2 id="5-hashing-proving-the-evidence-has-not-changed">5. Hashing:
+proving the evidence has not changed</h2>
+<p>A <strong>cryptographic hash function</strong> turns any input into a
+short, fixed-length value. Change one byte of the input and the hash
+changes completely; for a secure hash, it is infeasible to find two
+different inputs with the same value. That makes a hash a fingerprint
+for evidence: record it at acquisition, and anyone can later check that
+the file they hold is identical.</p>
+<p>SP 800-86 describes integrity verification as "using tools to compute
+the message digest of the original and copied data, then comparing the
+digests to make sure that they are the same", and, for imaging,
+computing the digest of the original before imaging, of the copy
+afterwards, and of the original again, documenting all results (Kent et
+al., 2006).</p>
+<p>Which algorithm? Use <strong>SHA-256</strong> unless your
+organisation's procedure says otherwise. Microsoft's documentation for
+PowerShell's <code>Get-FileHash</code>, which uses SHA-256 by default,
+notes that "MD5 and SHA1 … are no longer considered secure" and should
+be used only "for simple change validation" (Microsoft, n.d.-a). Older
+tools and guides often use MD5; if a procedure requires it, compute
+SHA-256 as well.</p>
+<p>Common tools:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Platform</th>
+<th>Command</th>
+<th>Output</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Linux</td>
+<td><code>sha256sum &lt;file&gt;</code></td>
+<td><code>&lt;64 hex characters&gt;  &lt;file name&gt;</code></td>
+</tr>
+<tr class="even">
+<td>macOS</td>
+<td><code>shasum -a 256 &lt;file&gt;</code></td>
+<td>Same format</td>
+</tr>
+<tr class="odd">
+<td>Windows PowerShell</td>
+<td><code>Get-FileHash &lt;file&gt;</code> (SHA-256 by default)</td>
+<td>A table with the algorithm, the hash in upper-case hex and the
+path</td>
+</tr>
+</tbody>
+</table></div>
+<p>Hash values are case-insensitive hexadecimal: <code>AB12…</code> and
+<code>ab12…</code> are the same value. When you compare hashes, compare
+all 64 characters, not just the first few.</p>
+<p><strong>Hashes protect bytes, not meaning.</strong> If anything
+changes the bytes of a file, even invisibly, the hash changes. Opening a
+text file in an editor and saving it, converting line endings between
+Windows (CRLF) and Unix (LF), adding or removing a final newline, or
+letting a tool "fix" the encoding all produce a different hash. That is
+why you hash the evidence exactly as acquired, work on a copy, and never
+open the original in a program that can write to it.</p>
+<h2 id="6-chain-of-custody-and-the-investigation-record">6. Chain of
+custody and the investigation record</h2>
+<p><strong>Chain of custody</strong> is the documented history of an
+item of evidence: who collected it, where and when, and every person who
+has held it since. RFC 3227 lists what must be documented (Brezinski
+&amp; Killalea, 2002):</p>
+<ul>
+<li>"Where, when, and by whom was the evidence discovered and
+collected."</li>
+<li>"Where, when and by whom was the evidence handled or examined."</li>
+<li>"Who had custody of the evidence, during what period. How was it
+stored."</li>
+<li>"When the evidence changed custody, when and how did the transfer
+occur."</li>
+</ul>
+<p>A practical chain-of-custody record for a digital item has these
+fields:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Field</th>
+<th>Example of the format</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Case reference</td>
+<td><code>&lt;case ID&gt;</code></td>
+</tr>
+<tr class="even">
+<td>Item number and description</td>
+<td><code>&lt;item number&gt;</code>,
+<code>&lt;what it is: file, image, device&gt;</code></td>
+</tr>
+<tr class="odd">
+<td>Source</td>
+<td><code>&lt;host name and address&gt;</code>,
+<code>&lt;path or device&gt;</code></td>
+</tr>
+<tr class="even">
+<td>Collected by, date and time (UTC)</td>
+<td><code>&lt;name, role&gt;</code>,
+<code>&lt;YYYY-MM-DDThh:mm:ssZ&gt;</code></td>
+</tr>
+<tr class="odd">
+<td>Collection method and tool</td>
+<td><code>&lt;command or tool and version&gt;</code></td>
+</tr>
+<tr class="even">
+<td>Hash algorithm and value</td>
+<td><code>SHA-256</code>, <code>&lt;64 hex characters&gt;</code></td>
+</tr>
+<tr class="odd">
+<td>Storage location</td>
+<td><code>&lt;evidence store, path or locker&gt;</code></td>
+</tr>
+<tr class="even">
+<td>Transfers</td>
+<td>One line per transfer:
+<code>&lt;date/time UTC&gt; &lt;from&gt; → &lt;to&gt; &lt;purpose&gt; &lt;hash re-verified: yes/no&gt;</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Every transfer line should include a re-verification of the hash. If
+the hash ever differs, stop, record it, and report it: a changed hash
+does not prove tampering, but it ends the item's value as proof of what
+was collected.</p>
+<p>Alongside chain of custody, keep an <strong>investigation
+log</strong>: a time-stamped record of every action you take (commands
+run, queries made, decisions and who approved them). Rev. 3's
+recommendation under RS.AN-06 covers exactly this, noting that facts and
+actions "can be recorded by many means, including a paper logbook,
+audio/video recordings, or automatic session monitoring and logging",
+and that the records themselves must be protected because they contain
+sensitive information (Nelson et al., 2025).</p>
+<h2 id="7-time-the-analysts-most-common-trap">7. Time: the analyst's
+most common trap</h2>
+<p>A timeline is only as good as its clocks. RFC 3227 gives two
+instructions that every responder should follow: "Note the difference
+between the system clock and UTC", and "For each timestamp provided,
+indicate whether UTC or local time is used" (Brezinski &amp; Killalea,
+2002). It also asks you to record the extent of the system's clock
+drift.</p>
+<p>Three problems recur:</p>
+<ol type="1">
+<li><strong>Mixed time zones.</strong> Windows event records carry their
+time in UTC (the <code>SystemTime</code> value in the event XML ends in
+<code>Z</code>), but consoles, exports and spreadsheets often display
+local time. A file event shown as 13:40 in Gulf Standard Time (UTC+4;
+the UAE does not use daylight saving time) happened at 09:40 UTC. If you
+merge it with UTC events without converting, it lands four hours late in
+your timeline, after events it actually preceded.</li>
+<li><strong>Clock drift.</strong> A host whose clock is 40 seconds fast
+records every event 40 seconds late relative to a correctly synchronised
+system. For events seconds apart on different systems, that can reverse
+their order. Measure drift at collection time (compare the host clock
+with a trusted reference and record both) and note it in the
+timeline.</li>
+<li><strong>Ambiguous formats.</strong> <code>04/03/2026 08:15</code>
+could be local or UTC, and <code>09/10</code> could be September or
+October. Convert everything to one unambiguous format, ISO 8601 with an
+explicit offset (<code>2026-03-04T08:15:00Z</code>), before you
+sort.</li>
+</ol>
+<p>The rule is simple: <strong>normalise every timestamp to UTC, keep
+the original value and its source zone beside it, and record any drift
+correction you applied.</strong></p>
+<h2 id="8-building-an-incident-timeline">8. Building an incident
+timeline</h2>
+<p>A timeline puts the attacker's actions in order, from first contact
+to the last thing they did, with each line traced to evidence. CSF 2.0
+RS.AN-03 asks for analysis "to establish what has taken place during an
+incident and the root cause", and Rev. 3's first recommendation for it
+is to "determine the sequence of events that have occurred during the
+incident and which assets and resources were involved in each of those
+events" (Nelson et al., 2025).</p>
+<p><strong>Sources.</strong> A typical intrusion leaves traces in
+several places, each with its own clock and its own identifiers:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Source</th>
+<th>What it shows</th>
+<th>Key fields for joining</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Authentication logs (VPN, Windows 4624/4625/4634)</td>
+<td>Who logged on, from where, how, and the session</td>
+<td>Account, source address, Logon ID</td>
+</tr>
+<tr class="even">
+<td>Process creation (Sysmon, EDR, Windows 4688)</td>
+<td>What ran, with what command line, started by what</td>
+<td>Process ID, parent process ID, Logon ID, user</td>
+</tr>
+<tr class="odd">
+<td>File-system events (EDR, file-system metadata)</td>
+<td>What was created, changed, deleted</td>
+<td>Path, process ID, time</td>
+</tr>
+<tr class="even">
+<td>Network connections (EDR, firewall, NetFlow)</td>
+<td>What talked to what, and how much data moved</td>
+<td>Process ID, addresses, ports, bytes</td>
+</tr>
+<tr class="odd">
+<td>Volatile capture</td>
+<td>What was running and connected at collection time</td>
+<td>Process ID, path, connections</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Pivots.</strong> You build the timeline by following
+identifiers from one source to the next. A typical sequence:</p>
+<ol type="1">
+<li><strong>Start from the alert.</strong> For example, a large outbound
+transfer: the network record gives a time, a host, a destination and a
+process ID.</li>
+<li><strong>Process ID → process.</strong> The process record gives the
+program, its command line, its parent and the logon session it belongs
+to. Process IDs are reused by the operating system, so always match on
+host <strong>and</strong> time as well as the number.</li>
+<li><strong>Logon session → logon event.</strong> On Windows, the Logon
+ID in a 4624 event is, in Microsoft's words, a "hexadecimal value that
+can help you correlate this event with recent events that might contain
+the same Logon ID" (Microsoft, n.d.-b). Every process started in that
+session carries it. The 4624 event also gives the logon type (10 for
+Remote Desktop) and the source address.</li>
+<li><strong>Source address → how they got there.</strong> If the source
+address belongs to a VPN pool, the VPN logs say which external address
+and which account received it, and what failed attempts came first.</li>
+<li><strong>Session processes → everything they did.</strong> All
+processes with that Logon ID, their file events and their network
+connections.</li>
+<li><strong>Files the session created → what ran later.</strong> A
+program dropped during the session and started afterwards by a scheduled
+task or service runs in a different session (often as SYSTEM), so the
+Logon ID pivot alone misses it. Pivot on the file path.</li>
+</ol>
+<p><strong>Writing the timeline.</strong> One line per event, in UTC,
+with the source and the evidence reference. Add the ATT&amp;CK technique
+where one applies, checked on attack.mitre.org. For example:</p>
+<pre class="text"><code>&lt;time UTC&gt;  · &lt;source file / log&gt;  · &lt;host&gt;  · &lt;what happened, with the identifier you pivoted on&gt;  · &lt;ATT&amp;CK ID and name&gt;</code></pre>
+<p>Some techniques you are likely to meet in an intrusion of this kind
+(ATT&amp;CK v19 names): T1133 External Remote Services and T1078 Valid
+Accounts for access through a VPN with a stolen password; T1021.001
+Remote Services: Remote Desktop Protocol; T1087.002 Account Discovery:
+Domain Account; T1560.001 Archive Collected Data: Archive via Utility;
+T1053.005 Scheduled Task/Job: Scheduled Task; T1036.005 Masquerading:
+Match Legitimate Resource Name or Location; and T1070.004 Indicator
+Removal: File Deletion. ATT&amp;CK v19 moved log clearing out of
+Indicator Removal: clearing Windows event logs is now <strong>T1685.005
+Disable or Modify Tools: Clear Windows Event Logs</strong>, under the
+new Defense Impairment tactic (MITRE, n.d.). If an older report or tool
+calls it T1070.001, that is the pre-v19 ID.</p>
+<p><strong>Anti-forensics leaves traces too.</strong> Clearing the
+Windows Security log generates event 1102, which Microsoft describes as
+generated "every time Windows Security audit log was cleared", with the
+account and Logon ID that cleared it (Microsoft, n.d.-c). Deleting a
+file leaves a file-system event or metadata. An attacker's attempt to
+hide is itself a timeline entry, and it often confirms intent.</p>
+<p><strong>Common timeline mistakes:</strong></p>
+<ul>
+<li>Sorting events from different sources without converting them to one
+time zone.</li>
+<li>Pivoting on process ID alone and pulling in an unrelated process
+that reused the number.</li>
+<li>Stopping at the session's logoff and missing persistence that runs
+later under another account.</li>
+<li>Including the same user's legitimate activity from a different
+session (same account, different Logon ID).</li>
+<li>Writing conclusions ("the attacker stole the finance files") where
+the evidence supports only a fact ("an archive of the Q3 folder was
+created and a transfer of a similar size left the host").</li>
+</ul>
+<h2 id="9-from-timeline-to-containment-eradication-and-recovery">9. From
+timeline to containment, eradication and recovery</h2>
+<p>The timeline is not the end product; it is the basis for decisions.
+Rev. 3 describes containment as "preventing the expansion of an
+incident" (RS.MI-01) and eradication as mitigating its effects, which
+may require eliminating "persistence mechanisms and entry points"
+(RS.MI-02) (Nelson et al., 2025). Each line of a good timeline points to
+an action:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Timeline finding</th>
+<th>Containment or eradication action</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>VPN logon with a valid account after failed attempts from an
+unfamiliar address</td>
+<td>Disable the account, reset credentials, revoke VPN sessions, check
+MFA enrolment on the VPN</td>
+</tr>
+<tr class="even">
+<td>Remote Desktop session from the VPN pool to a server</td>
+<td>Block RDP from the VPN pool except from approved jump hosts</td>
+</tr>
+<tr class="odd">
+<td>Tools dropped in a user-writable folder</td>
+<td>Hunt for the same paths and hashes on other hosts</td>
+</tr>
+<tr class="even">
+<td>Scheduled task that starts the implant</td>
+<td>Remove the task and the implant after evidence is preserved; hunt
+for the task name elsewhere</td>
+</tr>
+<tr class="odd">
+<td>Outbound transfer to an external address</td>
+<td>Block the address; estimate what was transferred; start the
+data-breach assessment</td>
+</tr>
+<tr class="even">
+<td>Security log cleared</td>
+<td>Confirm central logs are complete; alert on 1102 in future</td>
+</tr>
+</tbody>
+</table></div>
+<p>Recovery (RC) then restores systems and services and checks the
+integrity of backups and restored assets (RC.RP, executing the recovery
+plan), and communicates recovery progress to stakeholders (RC.CO).
+Lessons learned go to Improvement (ID.IM), not to a report that nobody
+reads.</p>
+<p>For a UAE bank, an incident involving customer data also triggers
+regulatory and legal obligations. Session 09 covers how incidents map to
+CBUAE requirements and the UAE PDPL; for now, record in your timeline
+the facts those assessments will need: what data, how much, when it
+left, and to where.</p>
+<h2 id="case-study">Case study</h2>
+<p><strong>The British Library, 2023: anti-forensics, exfiltration and a
+long recovery.</strong> On 8 March 2024 the British Library published
+<em>Learning Lessons from the Cyber-Attack</em>, its own review of the
+ransomware attack it suffered in October 2023 (British Library,
+2024).</p>
+<p>According to the review, the attack was claimed by the Rhysida
+ransomware gang, which "exfiltrated data, encrypted or destroyed
+substantial portions of our server estate, and forcibly locked out all
+users from our network". The intrusion was identified as a major
+incident at 07:35 on 28 October 2023, when a member of the Technology
+Team could not access the network. Forensic analysis later found
+evidence of "an external presence on the Library network at 23:29 on
+Wednesday 25 October 2023". The Library's monitoring system had in fact
+blocked suspicious activity at 00:21 on 26 October and alerted the IT
+Security Manager, but further investigation "did not identify any
+obviously malicious activity", and the account was unblocked after a
+password reset. In hindsight the Library and its advisers believe this
+was "hostile reconnaissance" before the main attack. The Library's
+internet provider, Jisc, identified an unusually high volume of data
+traffic (440GB) leaving the Library's estate at 1.30am on 28 October; in
+total the attackers copied some 600GB of files (British Library,
+2024).</p>
+<p>The review states that the exact point of entry cannot be determined,
+"due to both the severe damage caused to our server estate by the attack
+and anti-forensic measures taken by the attackers". The first detected
+unauthorised access was at a Terminal Services server used by external
+partners and internal IT administrators, which "was not subject to
+Multi-Factor Authentication (MFA)", and the most likely source was "the
+compromise of privileged account credentials". The review describes the
+gang's methods as including "defence evasion and anti-forensics (e.g.
+they 'clean up after themselves' and delete log files etc., in order to
+make it hard to trace their activities)" and "destruction of servers to
+inhibit system recovery". Among other methods, the attackers "hijacked
+native utilities" to create backup copies of 22 databases, which were
+then exfiltrated (British Library, 2024).</p>
+<p><strong>Lessons for incident response and forensics:</strong></p>
+<ol type="1">
+<li><strong>Evidence you do not preserve may never come back.</strong>
+Because servers were destroyed and logs deleted, the Library cannot say
+with certainty how the attackers got in. Central logging and early
+evidence capture are what make a timeline possible.</li>
+<li><strong>Small signs deserve a full investigation.</strong> The
+review's own lesson 4 says "an in-depth security review should be
+commissioned after even the smallest signs of network intrusion",
+because an attacker can establish persistence and then "evade routine
+security precautions". The blocked activity on 26 October was the start
+of the timeline, not a closed alert.</li>
+<li><strong>Data volumes are evidence.</strong> A provider's record of
+440GB leaving at 1.30am anchors the exfiltration in time and scale, just
+as a network log's byte count does in Lab 07.</li>
+</ol>
+<p><strong>Discussion.</strong> The Library's monitoring blocked
+suspicious activity two days before the main attack, and the account was
+unblocked after a password reset. Using RFC 3227 and the Rev. 3
+recommendations in this session, list what you would have collected and
+preserved at that point, and what would have had to be true for the
+incident to be declared then rather than two days later.</p>
+<h2 id="key-terms">Key terms</h2>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Term</th>
+<th>Definition</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>NIST SP 800-61 Rev. 3</td>
+<td>NIST's 2025 incident response guidance, written as a CSF 2.0
+Community Profile</td>
+</tr>
+<tr class="even">
+<td>CSF 2.0 functions</td>
+<td>Govern, Identify, Protect (preparation); Detect, Respond, Recover
+(incident response); Improvement (ID.IM) links them</td>
+</tr>
+<tr class="odd">
+<td>Incident declaration</td>
+<td>The decision, against criteria set in advance, that adverse events
+are an incident (DE.AE-08)</td>
+</tr>
+<tr class="even">
+<td>Order of volatility</td>
+<td>Collecting the most short-lived evidence first (RFC 3227)</td>
+</tr>
+<tr class="odd">
+<td>Live response</td>
+<td>Collecting volatile state (processes, connections, users, tasks)
+from a running system</td>
+</tr>
+<tr class="even">
+<td>Logical backup / bit stream image</td>
+<td>A copy of files and folders / a bit-for-bit copy of the whole
+medium, including free and slack space</td>
+</tr>
+<tr class="odd">
+<td>Write-blocker</td>
+<td>A hardware or software tool that prevents writes to connected
+storage</td>
+</tr>
+<tr class="even">
+<td>Hash (SHA-256)</td>
+<td>A fixed-length fingerprint of exact bytes, used to prove that
+evidence has not changed</td>
+</tr>
+<tr class="odd">
+<td>Chain of custody</td>
+<td>The documented history of who collected, held, examined and
+transferred an item of evidence</td>
+</tr>
+<tr class="even">
+<td>Clock drift</td>
+<td>The difference between a system's clock and true time (UTC)</td>
+</tr>
+<tr class="odd">
+<td>Logon ID</td>
+<td>A Windows session identifier linking a logon event to the processes
+and actions in that session</td>
+</tr>
+<tr class="even">
+<td>Timeline</td>
+<td>Events in UTC order, each traced to a source, showing what happened
+during an incident</td>
+</tr>
+<tr class="odd">
+<td>Anti-forensics</td>
+<td>Attacker actions that destroy or hide evidence, such as clearing
+logs or deleting files</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>NIST SP 800-61 Rev. 3 (April 2025) replaces the four-phase life
+cycle with the six CSF 2.0 functions: Govern, Identify and Protect
+prepare; Detect, Respond and Recover are the incident response;
+Improvement (ID.IM) feeds lessons to all of them.</li>
+<li>Declare incidents against criteria written in advance (DE.AE-08);
+triage, categorise and escalate (RS.MA); and keep scoping, because the
+first host is rarely the only one (RS.AN-08).</li>
+<li>Collect from the most volatile to the least (RFC 3227); do not shut
+down before collection; record every command you run.</li>
+<li>Choose logical backups or bit stream images deliberately (SP
+800-86), use write-blockers for removed media, and work on copies.</li>
+<li>Hash evidence with SHA-256 at collection and at every transfer; any
+change to the bytes, even a line ending, changes the hash.</li>
+<li>Chain of custody records who, where, when and how for every
+collection and transfer; the investigation log records every
+action.</li>
+<li>Normalise every timestamp to UTC, keep the original, and record
+clock drift.</li>
+<li>Build timelines by pivoting on identifiers (process ID with host and
+time, Logon ID, source address, dropped file paths), and include
+anti-forensic actions such as event 1102.</li>
+<li>Turn each timeline finding into a containment, eradication or
+recovery action.</li>
+</ul>
+<h2 id="references">References</h2>
+<p>Brezinski, D., &amp; Killalea, T. (2002). <em>Guidelines for evidence
+collection and archiving</em> (RFC 3227, BCP 55). Internet Engineering
+Task Force. Retrieved October 13, 2026, from <a
+href="https://www.rfc-editor.org/rfc/rfc3227">https://www.rfc-editor.org/rfc/rfc3227</a></p>
+<p>British Library. (2024, March 8). <em>Learning lessons from the
+cyber-attack: British Library cyber incident review</em>. Retrieved
+October 13, 2026, from <a
+href="https://www.bl.uk/home/british-library-cyber-incident-review-8-march-2024.pdf">https://www.bl.uk/home/british-library-cyber-incident-review-8-march-2024.pdf</a></p>
+<p>CompTIA. (n.d.). <em>CompTIA Cybersecurity Analyst (CySA+) V4</em>.
+Retrieved October 13, 2026, from <a
+href="https://www.comptia.org/en-us/certifications/cybersecurity-analyst/v4/">https://www.comptia.org/en-us/certifications/cybersecurity-analyst/v4/</a></p>
+<p>Kent, K., Chevalier, S., Grance, T., &amp; Dang, H. (2006). <em>Guide
+to integrating forensic techniques into incident response</em> (NIST
+Special Publication 800-86). National Institute of Standards and
+Technology. <a
+href="https://doi.org/10.6028/NIST.SP.800-86">https://doi.org/10.6028/NIST.SP.800-86</a></p>
+<p>Microsoft. (n.d.-a). <em>Get-FileHash</em> (PowerShell 7.6).
+Microsoft Learn. Retrieved October 13, 2026, from <a
+href="https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/get-filehash">https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/get-filehash</a></p>
+<p>Microsoft. (n.d.-b). <em>4624(S): An account was successfully logged
+on</em>. Microsoft Learn. Retrieved October 13, 2026, from <a
+href="https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4624">https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4624</a></p>
+<p>Microsoft. (n.d.-c). <em>1102(S): The audit log was cleared</em>.
+Microsoft Learn. Retrieved October 13, 2026, from <a
+href="https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-1102">https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-1102</a></p>
+<p>MITRE. (n.d.). <em>Disable or modify tools: Clear Windows event logs
+(T1685.005)</em>. MITRE ATT&amp;CK v19. Retrieved October 13, 2026, from
+<a
+href="https://attack.mitre.org/techniques/T1685/005/">https://attack.mitre.org/techniques/T1685/005/</a></p>
+<p>National Institute of Standards and Technology. (2024). <em>The NIST
+Cybersecurity Framework (CSF) 2.0</em> (NIST CSWP 29). <a
+href="https://doi.org/10.6028/NIST.CSWP.29">https://doi.org/10.6028/NIST.CSWP.29</a></p>
+<p>Nelson, A., Rekhi, S., Souppaya, M., &amp; Scarfone, K. (2025).
+<em>Incident response recommendations and considerations for
+cybersecurity risk management: A CSF 2.0 community profile</em> (NIST
+Special Publication 800-61 Rev. 3). National Institute of Standards and
+Technology. <a
+href="https://doi.org/10.6028/NIST.SP.800-61r3">https://doi.org/10.6028/NIST.SP.800-61r3</a></p>
+<nav class="pn" aria-label="Lessons"><a href="S06-lab.html">← Lab 06 — Scan, prioritise, plan</a><a href="S07-lab.html">Lab 07 — Evidence and timeline →</a></nav></main></body></html>

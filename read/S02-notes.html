@@ -1,0 +1,912 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Session 02 notes | Cybersecurity 102</title><meta name="description" content="Session 02: Secure Architecture &amp; Zero Trust"><link rel="icon" href="../assets/icon.png"><link rel="stylesheet" href="../assets/read.css"></head><body><div class="bar"><div><a href="../index.html">Cybersecurity 102</a><a href="https://github.com/MuhammadEissa/eslabs-cs-102/blob/main/sessions/02-secure-architecture-zero-trust/notes.md">View on GitHub</a></div></div><main><p class="ses">Session 02: Secure Architecture &amp; Zero Trust</p><h1>Session 02 notes</h1><h2 id="learning-objectives">Learning objectives</h2>
+<p>By the end of the session, the learner will be able to:</p>
+<ul>
+<li><strong>O2.1 — Explain the zero trust tenets of NIST SP 800-207
+using a hybrid enterprise example</strong> (Understand).</li>
+<li><strong>O2.2 — Analyse a network diagram to locate segmentation and
+trust-boundary weaknesses</strong> (Analyse).</li>
+<li><strong>O2.3 — Justify control placement for a hybrid on-prem/cloud
+architecture using defence-in-depth</strong> (Evaluate).</li>
+</ul>
+<p><strong>Alignment.</strong> NICE Framework Work Roles DD-WRL-001
+Cybersecurity Architecture (supporting role for this session) and
+PD-WRL-001 Defensive Cybersecurity · CompTIA CySA+ CS0-004 Domain 1.0
+Security Operations, used as the reference blueprint (this course is not
+CySA+ exam preparation) · NIST SP 800-207 Zero Trust Architecture · NIST
+CSF 2.0 Protect function (PR).</p>
+<p><strong>Where this session sits.</strong> Session 01 ended with an
+intrusion that moved from a user workstation to a payments server
+through a firewall rule nobody remembered. That is an architecture
+failure as much as a detection failure. Cybersecurity 101 introduced
+firewalls, VLANs, VPNs and the idea of least privilege as separate
+controls. This session puts them together: how a bank's network is
+divided into zones, where the trust boundaries are, how identity and
+cloud services change the picture, what NIST means by zero trust, and
+how to argue for where a control should go. The lab is a practice
+exercise: you critique the fictional Gulf Meridian Bank's hybrid network
+from its diagram and a week of firewall flows, then propose a
+redesign.</p>
+<h2 id="1-architecture-is-a-security-control">1. Architecture is a
+security control</h2>
+<p>Security architecture is the arrangement of systems, networks,
+identities and controls so that the organisation's security requirements
+are met by design rather than by heroic monitoring. A SOC analyst meets
+architecture every day, usually without the word: "why could this
+workstation reach the database at all?" is an architecture question.</p>
+<p>Two ideas carry most of this session.</p>
+<p>A <strong>trust boundary</strong> is any line where the level of
+trust changes: between the internet and the bank, between the user
+network and the server network, between the bank and a supplier, between
+an on-premises network and a cloud tenant, and between an ordinary user
+and an administrator. Data and requests that cross a trust boundary must
+be checked; that is where firewalls, proxies, authentication prompts and
+inspection belong.</p>
+<p>A <strong>data flow</strong> is a path along which data or requests
+travel between two components, with a protocol, a direction and a
+purpose. Architecture reviews work from flows because flows are what
+controls allow or deny. NIST CSF 2.0 makes keeping this view an outcome
+in its own right: ID.AM-03 reads "Representations of the organization's
+authorized network communication and internal and external network data
+flows are maintained" (NIST, 2024). If nobody can say which flows are
+authorised, nobody can say which flows are wrong.</p>
+<p>The Protect function of CSF 2.0 groups the outcomes that architecture
+delivers into five categories (NIST, 2024):</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Category</th>
+<th>ID</th>
+<th>What it protects, in architecture terms</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Identity Management, Authentication, and Access Control</td>
+<td>PR.AA</td>
+<td>Who and what may access each resource, how they prove it, and with
+which privileges</td>
+</tr>
+<tr class="even">
+<td>Awareness and Training</td>
+<td>PR.AT</td>
+<td>People who operate and use the architecture know their part</td>
+</tr>
+<tr class="odd">
+<td>Data Security</td>
+<td>PR.DS</td>
+<td>Data at rest, in transit and in use; backups</td>
+</tr>
+<tr class="even">
+<td>Platform Security</td>
+<td>PR.PS</td>
+<td>Configuration, software, hardware and logging of the platforms
+themselves</td>
+</tr>
+<tr class="odd">
+<td>Technology Infrastructure Resilience</td>
+<td>PR.IR</td>
+<td>Networks and environments protected from unauthorised logical access
+and usage; resilience and capacity</td>
+</tr>
+</tbody>
+</table></div>
+<p>This session lives mainly in PR.AA and PR.IR. PR.IR-01 states the
+network outcome plainly: "Networks and environments are protected from
+unauthorized logical access and usage" (NIST, 2024). Session 03 covers
+PR.PS (hardening), and Sessions 04 and 05 cover the Detect function that
+watches the boundaries you design here.</p>
+<h2 id="2-segmentation-and-trust-boundaries">2. Segmentation and trust
+boundaries</h2>
+<p><strong>Segmentation</strong> divides a network into zones that hold
+systems with similar trust and function, and controls the traffic
+between zones at <strong>enforcement points</strong>: firewalls, routers
+with access lists, cloud security groups, proxies and gateways. A VLAN
+on its own separates broadcast domains; it becomes a security boundary
+only when traffic between VLANs passes an enforcement point with a
+policy.</p>
+<p>A typical bank uses zones like these:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Zone</th>
+<th>Holds</th>
+<th>Trust level</th>
+<th>Typical inbound rule</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Internet</td>
+<td>Customers, attackers, suppliers, staff at home</td>
+<td>None</td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td>DMZ (perimeter)</td>
+<td>Reverse proxies and web application firewalls, mail relays, VPN
+gateways, outbound proxies</td>
+<td>Low: exposed by design</td>
+<td>Only the published services, on their ports</td>
+</tr>
+<tr class="odd">
+<td>User networks</td>
+<td>Workstations in head office and branches</td>
+<td>Medium: users browse, open email and run what they are given</td>
+<td>Very little: user devices are clients, not servers</td>
+</tr>
+<tr class="even">
+<td>Application tier</td>
+<td>Internet banking, APIs, internal applications, mail</td>
+<td>Medium-high</td>
+<td>From the DMZ and users, on application ports only</td>
+</tr>
+<tr class="odd">
+<td>Data tier / core</td>
+<td>Core banking database, card systems, payment switches</td>
+<td>Highest</td>
+<td>From the application tier only, on database and API ports</td>
+</tr>
+<tr class="even">
+<td>Management</td>
+<td>Jump hosts, privileged access tools, SIEM, configuration
+management</td>
+<td>Highest: it controls everything else</td>
+<td>From administrators, through strong authentication</td>
+</tr>
+<tr class="odd">
+<td>Backup</td>
+<td>Backup servers and storage</td>
+<td>Highest: the last line of recovery</td>
+<td>Nothing inbound except administration; the backup server pulls</td>
+</tr>
+<tr class="even">
+<td>Cloud tenant</td>
+<td>Cloud workloads</td>
+<td>Set by design, enforced by security groups</td>
+<td>Through cloud load balancers and the site-to-site link</td>
+</tr>
+<tr class="odd">
+<td>Supplier access</td>
+<td>Vendor connections</td>
+<td>Low</td>
+<td>Only to a controlled entry point</td>
+</tr>
+</tbody>
+</table></div>
+<p>Three directions of traffic need separate thought:</p>
+<ul>
+<li><strong>North-south</strong> traffic crosses the edge (internet to
+DMZ, users to the internet through a proxy). Firewalls and proxies here
+are the oldest and best-understood controls.</li>
+<li><strong>East-west</strong> traffic moves between internal zones or
+between hosts in the same zone. Most of an intrusion's lateral movement
+is east-west, which is why Session 01's adversary went from a user
+workstation to a payments server.</li>
+<li><strong>Management</strong> traffic (Remote Desktop, SSH, WinRM,
+hypervisor and switch consoles) can change any system it reaches. It
+deserves its own path and its own authentication.</li>
+</ul>
+<h3 id="principles-of-good-segmentation">Principles of good
+segmentation</h3>
+<ol type="1">
+<li><strong>Default deny.</strong> Traffic between zones is blocked
+unless a documented rule allows it, with a business owner and a reason.
+An "any port" or "any destination" rule between zones defeats the
+zone.</li>
+<li><strong>Tiering.</strong> Requests pass through each tier in turn:
+internet → DMZ → application → data. A rule that lets the DMZ or a user
+workstation talk directly to the database <strong>skips a tier</strong>
+and removes the application's checks (authentication, input validation,
+logging) from the path.</li>
+<li><strong>Administration through one door.</strong> Administrative
+protocols reach servers only from a jump host or privileged access
+workstation in the management zone, where strong authentication, session
+recording and monitoring apply. Administration straight from a user
+workstation exposes administrator credentials on the machine most likely
+to be phished.</li>
+<li><strong>Encrypt across boundaries.</strong> Traffic that crosses a
+trust boundary is encrypted, so that a compromise of one zone does not
+expose credentials and data in transit from another.</li>
+<li><strong>Control egress.</strong> Servers rarely need to start
+connections to the internet; when they do, the destination is known.
+Outbound traffic from the data tier straight to the internet is both an
+exfiltration path and a command-and-control path.</li>
+<li><strong>Protect recovery.</strong> Backup systems should pull from
+the systems they protect; ordinary users should not be able to reach
+them. Ransomware operators look for backups first.</li>
+<li><strong>Expire exceptions.</strong> Temporary rules (for a
+migration, a project, a vendor visit) carry an end date and are
+reviewed. Session 01's intrusion used a migration rule from the year
+before.</li>
+</ol>
+<h3 id="common-weaknesses-in-a-flow-table">Common weaknesses in a flow
+table</h3>
+<p>When you review a firewall rule set or a flow log, these patterns
+recur. Each is a question to ask, not an automatic verdict:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Pattern</th>
+<th>Why it matters</th>
+<th>Question to ask</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Tier skipping (DMZ or users straight to the data tier)</td>
+<td>Removes application controls; one compromised host reaches the crown
+jewels</td>
+<td>Which application should sit in the middle?</td>
+</tr>
+<tr class="even">
+<td>Administrative protocol from a user network</td>
+<td>Admin credentials on a phishable host; bypasses the jump host's
+controls</td>
+<td>Can this administration move to the jump host?</td>
+</tr>
+<tr class="odd">
+<td>Cleartext protocol across a boundary</td>
+<td>Credentials and data readable in transit</td>
+<td>Does the protocol support encryption, or can it be tunnelled?</td>
+</tr>
+<tr class="even">
+<td>"Any" port, service or destination</td>
+<td>The rule allows far more than its purpose</td>
+<td>Which ports does the business purpose actually need?</td>
+</tr>
+<tr class="odd">
+<td>Direct supplier path to an internal zone</td>
+<td>The supplier's security becomes yours; usually no MFA</td>
+<td>Can the supplier come through the controlled entry point
+instead?</td>
+</tr>
+<tr class="even">
+<td>Cloud workload reaching the data tier</td>
+<td>The cloud tenant becomes part of the most sensitive zone</td>
+<td>Can the data be served through an API with its own controls?</td>
+</tr>
+<tr class="odd">
+<td>Internet exposure of administration in the cloud</td>
+<td>A management port open to every address on the internet</td>
+<td>Can administration go through the private link or a bastion?</td>
+</tr>
+<tr class="even">
+<td>MFA exemptions</td>
+<td>Exceptions are where attackers look first</td>
+<td>Who owns the exemption, and when does it end?</td>
+</tr>
+<tr class="odd">
+<td>Flat zones (every host reaches every host inside a zone)</td>
+<td>Lateral movement inside the zone is unimpeded</td>
+<td>Do these hosts need to talk to each other at all?</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="segmentation-and-regulation">Segmentation and regulation</h3>
+<p>Regulators and standards treat segmentation as a way to limit what an
+attacker can reach and what an assessment must cover. In card payments,
+segmenting the systems that store, process or transmit card data from
+the rest of the network is not itself a PCI DSS requirement, but it is
+how a bank keeps the scope of its PCI DSS assessment manageable, and
+segmentation that is relied on for scope must be shown to work (PCI
+Security Standards Council, 2024). Session 09 returns to how CBUAE, UAE
+IA and PCI DSS requirements are mapped; this session does not quote
+clause numbers.</p>
+<h2 id="3-identity-and-access-management">3. Identity and access
+management</h2>
+<p>Cloud services, remote work and suppliers mean that much of a bank's
+access no longer passes through its own network.
+<strong>Identity</strong> (who or what is asking, and how sure we are)
+has become a boundary of its own. Identity and access management (IAM)
+covers:</p>
+<ul>
+<li><strong>Identification and authentication.</strong> Each user,
+service and device has an identity bound to credentials (CSF PR.AA-01 to
+PR.AA-03). Multifactor authentication (MFA) combines factors from
+different categories; phishing-resistant methods such as FIDO2 security
+keys resist the push-bombing and credential-relay attacks you met in
+Session 01's reading on the AA24-290A advisory.</li>
+<li><strong>Federation and single sign-on (SSO).</strong> An identity
+provider authenticates the user once and issues assertions (SAML, OpenID
+Connect) that applications trust. This concentrates both control and
+risk: the identity provider and its signing keys become crown jewels,
+and CSF PR.AA-04 requires that "identity assertions are protected,
+conveyed, and verified" (NIST, 2024).</li>
+<li><strong>Authorisation.</strong> Role-based access control (RBAC)
+grants permissions to roles; attribute-based access control (ABAC)
+decides from attributes of the subject, resource and context. Either
+way, CSF PR.AA-05 sets the outcome: "Access permissions, entitlements,
+and authorizations are defined in a policy, managed, enforced, and
+reviewed, and incorporate the principles of least privilege and
+separation of duties" (NIST, 2024).</li>
+<li><strong>Privileged access.</strong> Administrator accounts are
+separate from everyday accounts, used only from hardened administration
+paths (jump hosts, privileged access workstations), granted just in time
+where possible, and recorded. Session 01's intrusion turned on a support
+engineer's privileged credentials cached on a user workstation.</li>
+<li><strong>Non-human identities.</strong> Service accounts, API keys
+and cloud roles often hold more privilege than any person and never use
+MFA. Inventory them, give each an owner, restrict where they can log on
+from, and rotate their secrets.</li>
+<li><strong>Lifecycle.</strong> Joiners get only what their role needs,
+movers lose what their old role needed, and leavers lose everything on
+their last day. Access reviews catch what the process missed.</li>
+</ul>
+<p>Identity and network controls work together. A firewall rule that
+allows the user network to reach a jump host on port 443 is half a
+control; the other half is the jump host demanding MFA for every
+session.</p>
+<h2 id="4-zero-trust-nist-sp-800-207">4. Zero trust: NIST SP
+800-207</h2>
+<p>NIST Special Publication 800-207, <em>Zero Trust Architecture</em>,
+was published in August 2020 by Rose, Borchert, Mitchell and Connelly
+(Rose et al., 2020). It defines the idea in its abstract: zero trust "is
+the term for an evolving set of cybersecurity paradigms that move
+defenses from static, network-based perimeters to focus on users,
+assets, and resources", and it "assumes there is no implicit trust
+granted to assets or user accounts based solely on their physical or
+network location (i.e., local area networks versus the internet) or
+based on asset ownership (enterprise or personally owned)". A zero trust
+architecture (ZTA) is an enterprise cybersecurity architecture based on
+zero trust principles and "designed to prevent data breaches and limit
+internal lateral movement" (Rose et al., 2020).</p>
+<p>Zero trust is not a product. It is a set of principles applied over
+time to an existing estate, and the publication says plainly that the
+tenets "are the ideal goal" and may not all be fully implemented in
+their purest form (Rose et al., 2020).</p>
+<h3 id="the-seven-tenets-with-a-hybrid-bank-example">The seven tenets,
+with a hybrid bank example</h3>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>#</th>
+<th>Tenet (NIST SP 800-207, section 2.1)</th>
+<th>What it means at a hybrid bank</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td>All data sources and computing services are considered
+resources</td>
+<td>The core banking database, the cloud analytics tenant, the SaaS
+email service and the card switch are all resources with an owner and an
+access policy, wherever they run</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>All communication is secured regardless of network location</td>
+<td>A request from a head-office workstation meets the same security
+requirements as one from the internet: encrypted, integrity-protected
+and authenticated. "It's on the internal network" is not a reason to
+trust it</td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td>Access to individual enterprise resources is granted on a
+per-session basis</td>
+<td>Logging on to the staff portal does not open the core banking
+database; each resource is a separate decision, with least privilege for
+the task</td>
+</tr>
+<tr class="even">
+<td>4</td>
+<td>Access to resources is determined by dynamic policy, including the
+observable state of client identity, application/service, and the
+requesting asset, and may include other behavioural and environmental
+attributes</td>
+<td>A teller's request is allowed from a managed, patched branch device
+during branch hours, and challenged or refused from an unmanaged laptop
+at 03:00</td>
+</tr>
+<tr class="odd">
+<td>5</td>
+<td>The enterprise monitors and measures the integrity and security
+posture of all owned and associated assets</td>
+<td>Device health (patch level, endpoint protection running, disk
+encryption) feeds the access decision; a server whose endpoint agent
+stops reporting loses access until it is fixed</td>
+</tr>
+<tr class="even">
+<td>6</td>
+<td>All resource authentication and authorization are dynamic and
+strictly enforced before access is allowed</td>
+<td>MFA and authorisation checks happen before each session and are
+re-evaluated during it, for example on a new resource, unusual activity
+or elapsed time</td>
+</tr>
+<tr class="odd">
+<td>7</td>
+<td>The enterprise collects as much information as possible about the
+current state of assets, network infrastructure and communications and
+uses it to improve its security posture</td>
+<td>Access logs, flow data and device state go to the SIEM and are used
+to refine policy, not only to investigate incidents</td>
+</tr>
+</tbody>
+</table></div>
+<p>The tenet wording in the first column is quoted or closely
+paraphrased from section 2.1 (Rose et al., 2020).</p>
+<h3 id="logical-components">Logical components</h3>
+<p>NIST describes zero trust in terms of a few logical components (Rose
+et al., 2020):</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Component</th>
+<th>Role in the publication</th>
+<th>Hybrid bank example</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Policy engine (PE)</td>
+<td>Makes "the ultimate decision to grant access to a resource for a
+given subject", using enterprise policy and external inputs in a trust
+algorithm, and logs the decision</td>
+<td>The conditional-access engine of the identity provider, or the
+decision service of an access gateway</td>
+</tr>
+<tr class="even">
+<td>Policy administrator (PA)</td>
+<td>Establishes or shuts down the communication path between subject and
+resource by commanding the PEPs, and issues session-specific
+credentials; executes the PE's decision</td>
+<td>The component that tells the gateway to open or close a session</td>
+</tr>
+<tr class="odd">
+<td>Policy enforcement point (PEP)</td>
+<td>Enables, monitors and terminates connections between subject and
+resource</td>
+<td>A reverse proxy or access gateway in front of the staff portal; an
+agent on the laptop; a micro-segmentation gateway in front of the
+database</td>
+</tr>
+</tbody>
+</table></div>
+<p>The PE and PA together form the <strong>policy decision
+point</strong> (PDP). They draw on data sources that NIST lists
+alongside the core components, including continuous diagnostics and
+mitigation (device state), industry compliance requirements, threat
+intelligence feeds, network and system activity logs, data access
+policies, enterprise public key infrastructure, identity management and
+SIEM (Rose et al., 2020). Beyond the PEP sits the <strong>implicit trust
+zone</strong> holding the resource; NIST's aim is to make that zone as
+small as possible.</p>
+<h3 id="deployment-approaches">Deployment approaches</h3>
+<p>The publication describes three approaches, which real estates mix
+(Rose et al., 2020):</p>
+<ul>
+<li><strong>Enhanced identity governance:</strong> access policy is
+built mainly on identity and assigned attributes. It suits SaaS and
+cloud services the enterprise cannot place its own gateways in front
+of.</li>
+<li><strong>Micro-segmentation:</strong> individual resources or small
+groups sit on their own segment behind a gateway (next-generation
+firewall, intelligent switch or host-based agent) acting as the PEP.
+NIST notes this still requires an identity governance programme to
+function fully.</li>
+<li><strong>Network infrastructure and software-defined
+perimeters:</strong> an overlay network in which the PA configures the
+network to admit only approved sessions.</li>
+</ul>
+<h3 id="maturity-not-a-switch">Maturity, not a switch</h3>
+<p>CISA's Zero Trust Maturity Model, version 2.0 (April 2023), organises
+the journey into five pillars (Identity, Devices, Networks, Applications
+and Workloads, and Data) with three cross-cutting capabilities
+(Visibility and Analytics, Automation and Orchestration, and
+Governance), and describes each pillar at four stages: Traditional,
+Initial, Advanced and Optimal (CISA, 2023). It was written for US
+federal agencies, but its structure is a useful checklist for any
+organisation planning where to start.</p>
+<p>Zero trust does not make segmentation obsolete. Micro-segmentation is
+one of NIST's deployment approaches, and network location still feeds
+the trust algorithm as an attribute. What changes is that location alone
+never grants access.</p>
+<h2 id="5-cloud-and-the-shared-responsibility-model">5. Cloud and the
+shared responsibility model</h2>
+<p>When a bank runs workloads in a public cloud, security duties are
+split between the provider and the customer. AWS summarises the split as
+the provider being responsible for "security of the cloud" (the
+infrastructure that runs its services) and the customer for "security in
+the cloud", with the customer's share "determined by the AWS Cloud
+services that a customer selects"; for a virtual machine, the customer
+manages the guest operating system, its updates and security patches,
+the software installed on it and the firewall rules that protect it
+(Amazon Web Services, n.d.).</p>
+<p>Microsoft's documentation gives the split by service model
+(Microsoft, 2026):</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Responsibility</th>
+<th>On-premises</th>
+<th>IaaS</th>
+<th>PaaS</th>
+<th>SaaS</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Customer data</td>
+<td>Customer</td>
+<td>Customer</td>
+<td>Customer</td>
+<td>Customer</td>
+</tr>
+<tr class="even">
+<td>Configurations and settings</td>
+<td>Customer</td>
+<td>Customer</td>
+<td>Customer</td>
+<td>Customer</td>
+</tr>
+<tr class="odd">
+<td>Identities and users</td>
+<td>Customer</td>
+<td>Customer</td>
+<td>Customer</td>
+<td>Customer</td>
+</tr>
+<tr class="even">
+<td>Client devices</td>
+<td>Customer</td>
+<td>Customer</td>
+<td>Customer</td>
+<td>Shared</td>
+</tr>
+<tr class="odd">
+<td>Applications</td>
+<td>Customer</td>
+<td>Customer</td>
+<td>Shared</td>
+<td>Shared</td>
+</tr>
+<tr class="even">
+<td>Network controls</td>
+<td>Customer</td>
+<td>Customer</td>
+<td>Shared</td>
+<td>Microsoft</td>
+</tr>
+<tr class="odd">
+<td>Operating system</td>
+<td>Customer</td>
+<td>Customer</td>
+<td>Microsoft</td>
+<td>Microsoft</td>
+</tr>
+<tr class="even">
+<td>Physical hosts, network and datacentre</td>
+<td>Customer</td>
+<td>Microsoft</td>
+<td>Microsoft</td>
+<td>Microsoft</td>
+</tr>
+</tbody>
+</table></div>
+<p>Microsoft states that for all cloud deployment types, the customer
+owns its data and identities, and always retains responsibility for
+data, endpoints, accounts and access management (Microsoft, 2026). In
+practice, most cloud incidents are failures on the customer's side of
+the line: exposed storage, administrative ports open to the internet,
+over-privileged roles and missing logging.</p>
+<p><strong>Hybrid connectivity</strong> adds new trust boundaries. A
+site-to-site VPN or private link joins the cloud tenant's virtual
+network to the on-premises network; cloud <strong>security
+groups</strong> and network security groups play the role of firewalls
+for cloud workloads; and identity federation lets on-premises identities
+sign in to cloud services. Each is a place to apply the segmentation
+principles of section 2: which on-premises zones may the cloud reach,
+and through what? A link that lets a cloud analytics workload query the
+core banking database directly has quietly made the cloud tenant part of
+the data tier.</p>
+<h2 id="6-defence-in-depth-and-control-placement-o23">6. Defence in
+depth and control placement (O2.3)</h2>
+<p><strong>Defence in depth</strong> layers independent controls so that
+the failure of one does not mean the failure of all. "Independent" is
+the important word: two controls that fail for the same reason (both
+rely on the same password, or both are managed from the same compromised
+console) are one control.</p>
+<p>Controls can be classified by what they do (preventive, detective,
+corrective) and by where they sit. A placement argument answers five
+questions:</p>
+<ol type="1">
+<li><strong>Which threat and which flow?</strong> Name the adversary
+behaviour (for example, lateral movement by Remote Desktop with stolen
+credentials) and the path it uses.</li>
+<li><strong>Which boundary?</strong> Place the control at the trust
+boundary the path crosses, as close as practical to the resource it
+protects. A control at the internet edge does nothing for east-west
+movement.</li>
+<li><strong>What does it stop or reveal?</strong> State whether it
+prevents, detects or limits damage, and what an attacker must do to get
+past it.</li>
+<li><strong>What if it fails?</strong> Name the next layer that would
+stop or detect the same behaviour.</li>
+<li><strong>What does it cost the business?</strong> Availability,
+latency, user friction, operating effort. A control that people work
+around is not a control.</li>
+</ol>
+<p>A worked example for the bank's ATM vendor, who today connects
+straight to an ATM switch with Remote Desktop and no MFA:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Layer</th>
+<th>Control and placement</th>
+<th>Type</th>
+<th>Why here</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Identity</td>
+<td>Named vendor accounts with phishing-resistant MFA at the jump host
+gateway</td>
+<td>Preventive</td>
+<td>Ties every session to a person; stolen passwords alone fail</td>
+</tr>
+<tr class="even">
+<td>Network</td>
+<td>Edge rule allows the vendor only to the jump host on 443; the direct
+rule to the switch is removed</td>
+<td>Preventive</td>
+<td>Removes the bypass; one controlled entry point</td>
+</tr>
+<tr class="odd">
+<td>Administration</td>
+<td>Jump host brokers RDP to the ATM switch, with session recording and
+just-in-time approval</td>
+<td>Preventive and detective</td>
+<td>Privileged actions happen in an observed place</td>
+</tr>
+<tr class="even">
+<td>Monitoring</td>
+<td>Jump host and switch logs to the SIEM; alert on vendor sessions
+outside an approved change window</td>
+<td>Detective</td>
+<td>Catches misuse of a valid session</td>
+</tr>
+<tr class="odd">
+<td>Recovery</td>
+<td>Switch configuration backed up and integrity-checked</td>
+<td>Corrective</td>
+<td>Limits the damage if the other layers fail</td>
+</tr>
+</tbody>
+</table></div>
+<p>Notice that each layer would still stand if the one above it failed,
+and that the argument names the threat, the boundary and the fallback
+for each. That is what "justify control placement" means in the lab.</p>
+<h2 id="7-critiquing-a-network-design-o22">7. Critiquing a network
+design (O2.2)</h2>
+<p>A repeatable method keeps an architecture review from turning into a
+list of opinions:</p>
+<ol type="1">
+<li><strong>Inventory.</strong> List the zones, the systems in each, and
+how sensitive each system is (data held, business criticality,
+regulatory scope).</li>
+<li><strong>Draw the boundaries.</strong> Mark every line where trust
+changes, including supplier and cloud connections and the administrative
+plane.</li>
+<li><strong>List the flows.</strong> From the firewall rules, flow logs
+or diagram: source, destination, port, protocol, encryption,
+authentication, business purpose.</li>
+<li><strong>Compare with the intended policy.</strong> For each flow
+that crosses a boundary: is it approved, is it encrypted, does it
+authenticate strongly where it must? Flows inside one zone are outside a
+zone policy, but note them for the flat-network question.</li>
+<li><strong>Rate each finding.</strong> How likely is abuse (exposure,
+attacker interest) and what would it reach (sensitivity of the
+destination)? A tier-skipping path into the core banking database
+outranks cleartext syslog to the SIEM, even though both are
+findings.</li>
+<li><strong>Propose a redesign.</strong> For each finding, the change,
+the control placement argument (section 6) and the business impact.
+Where a flow is needed, the answer is usually to move it to the right
+path, not to delete it.</li>
+<li><strong>Check against zero trust.</strong> Which tenets does the
+redesign advance? Per-session access to the database, device posture at
+the jump host and strict authentication for suppliers are tenets 3, 5
+and 6 in practice.</li>
+</ol>
+<p>Two cautions. First, a policy violation is not automatically the
+worst risk: a perfectly approved flow can still be dangerous, and a flat
+zone may be the biggest problem in a network with no formal violations.
+Second, the business purpose column matters: a finding that ignores why
+a flow exists will be rejected, and a redesign that keeps the purpose
+while removing the risk will be adopted.</p>
+<h2 id="case-study">Case study</h2>
+<p><strong>Target, 2013: a supplier credential and an under-segmented
+network.</strong> In December 2013 the US retailer Target announced that
+attackers had stolen payment card data. In its press release of 19
+December 2013, Target said: "Approximately 40 million credit and debit
+card accounts may have been impacted between Nov. 27 and Dec. 15, 2013"
+(Target Corporation, 2013).</p>
+<p>In February 2014, the journalist Brian Krebs reported, citing
+sources, that the attackers first entered Target's network on 15
+November 2013 using network credentials stolen from Fazio Mechanical
+Services, a refrigeration and HVAC contractor (Krebs, 2014a). Fazio
+stated that its "data connection with Target was exclusively for
+electronic billing, contract submission and project management" (Krebs,
+2014a). In a follow-up, Krebs reported that, according to two sources,
+the credentials had been stolen through an email malware attack on the
+contractor, and noted that how the attackers moved from systems used by
+suppliers to the network segment holding the point-of-sale devices had
+not been established publicly (Krebs, 2014b).</p>
+<p>On 26 March 2014 the majority staff of the US Senate Committee on
+Commerce, Science and Transportation released <em>A "Kill Chain"
+Analysis of the 2013 Target Data Breach</em>. As reported by Information
+Security Media Group, the report concluded that Target gave network
+access to a vendor that "did not appear to follow broadly accepted
+information security practices", that the attackers moved from less
+sensitive areas of the network to areas storing consumer data, which
+suggests Target "failed to properly isolate its most sensitive network
+assets", and that Target apparently did not respond to multiple
+automated warnings from its intrusion-detection software (Roman, 2014).
+The report itself was based on media reports and expert analyses rather
+than new forensic evidence (Roman, 2014).</p>
+<p><strong>Lessons for architecture:</strong></p>
+<ol type="1">
+<li><strong>A supplier's connection is a trust boundary.</strong> Access
+granted "only for billing" was still a foothold. Supplier access needs
+its own entry point, strong authentication and the least privilege the
+purpose requires (sections 3 and 6).</li>
+<li><strong>Segmentation must hold between business functions, not only
+at the edge.</strong> The path from a supplier-facing system to payment
+systems should have crossed several enforcement points with default-deny
+rules (section 2).</li>
+<li><strong>Detection and architecture depend on each other.</strong>
+Alerts that nobody acts on do not compensate for a flat path, and a
+well-segmented network still needs someone watching its boundaries.</li>
+<li><strong>Zero trust tenets map directly onto the failures.</strong>
+Per-session access (tenet 3) and strict authentication before access
+(tenet 6) would have made a billing credential useless for anything but
+billing.</li>
+</ol>
+<p><strong>Discussion.</strong> Gulf Meridian Bank's ATM vendor has a
+permanent direct rule to an ATM switch, and its card-switch vendor comes
+through the jump host with MFA. The vendor manager says both vendors are
+"equally trusted". Using the Target case and the tenets, argue whether
+the two arrangements carry the same risk, and what you would change
+first.</p>
+<h2 id="key-terms">Key terms</h2>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Term</th>
+<th>Definition</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Trust boundary</td>
+<td>A line where the level of trust changes; data and requests crossing
+it must be checked</td>
+</tr>
+<tr class="even">
+<td>Data flow</td>
+<td>A path for data or requests between two components, with protocol,
+direction and purpose</td>
+</tr>
+<tr class="odd">
+<td>Segmentation</td>
+<td>Dividing a network into zones and controlling traffic between them
+at enforcement points</td>
+</tr>
+<tr class="even">
+<td>Enforcement point</td>
+<td>A firewall, access list, security group, proxy or gateway that
+applies policy to traffic</td>
+</tr>
+<tr class="odd">
+<td>North-south / east-west traffic</td>
+<td>Traffic crossing the edge / traffic between internal zones or
+hosts</td>
+</tr>
+<tr class="even">
+<td>Tier skipping</td>
+<td>A flow that bypasses an intermediate tier, such as users or the DMZ
+reaching the data tier directly</td>
+</tr>
+<tr class="odd">
+<td>Jump host</td>
+<td>A hardened server in the management zone through which
+administrators reach other systems</td>
+</tr>
+<tr class="even">
+<td>Least privilege / separation of duties</td>
+<td>Only the access a task needs / no one person controls every step of
+a sensitive process</td>
+</tr>
+<tr class="odd">
+<td>Zero trust</td>
+<td>NIST: paradigms that move defences from network perimeters to users,
+assets and resources, with no implicit trust based on location or
+ownership</td>
+</tr>
+<tr class="even">
+<td>Policy engine / administrator / enforcement point</td>
+<td>NIST SP 800-207 components that decide on access / set up or tear
+down the session / enable, monitor and terminate the connection</td>
+</tr>
+<tr class="odd">
+<td>Shared responsibility model</td>
+<td>The division of security duties between a cloud provider and its
+customer, which varies by service model</td>
+</tr>
+<tr class="even">
+<td>Defence in depth</td>
+<td>Layered, independent controls so that one failure does not defeat
+the whole defence</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>Architecture decides what an attacker can reach after the first
+foothold. Reviews work from trust boundaries and data flows, and CSF 2.0
+expects authorised flows to be documented (ID.AM-03) and networks
+protected from unauthorised logical access (PR.IR-01).</li>
+<li>Good segmentation means default deny between zones, tiers that are
+not skipped, administration through one controlled door, encryption
+across boundaries, egress control, protected backups and expiring
+exceptions.</li>
+<li>Identity is a boundary too: MFA, federation, least privilege and
+separation of duties (PR.AA-05), privileged access paths and owned
+service accounts.</li>
+<li>NIST SP 800-207 defines zero trust by seven tenets, the policy
+engine, policy administrator and policy enforcement points, and three
+deployment approaches; CISA's maturity model gives five pillars and four
+stages for the journey.</li>
+<li>In the cloud, the provider secures the cloud and the customer
+secures what it puts in it; data, identities, endpoints and access
+management always stay with the customer. Hybrid links create new trust
+boundaries.</li>
+<li>Justify each control by threat, boundary, effect, fallback layer and
+business cost; critique a design by comparing flows with the intended
+policy, rating findings by exposure and sensitivity, and redesigning
+paths rather than deleting purposes.</li>
+</ul>
+<h2 id="references">References</h2>
+<p>Amazon Web Services. (n.d.). <em>Shared responsibility model</em>.
+Retrieved October 13, 2026, from <a
+href="https://aws.amazon.com/compliance/shared-responsibility-model/">https://aws.amazon.com/compliance/shared-responsibility-model/</a></p>
+<p>CISA. (2023). <em>Zero trust maturity model</em> (Version 2.0).
+Cybersecurity and Infrastructure Security Agency. Retrieved October 13,
+2026, from <a
+href="https://www.cisa.gov/zero-trust-maturity-model">https://www.cisa.gov/zero-trust-maturity-model</a></p>
+<p>CompTIA. (n.d.). <em>CompTIA Cybersecurity Analyst (CySA+) V4</em>.
+Retrieved October 13, 2026, from <a
+href="https://www.comptia.org/en-us/certifications/cybersecurity-analyst/v4/">https://www.comptia.org/en-us/certifications/cybersecurity-analyst/v4/</a></p>
+<p>Krebs, B. (2014a, February 5). <em>Target hackers broke in via HVAC
+company</em>. Krebs on Security. Retrieved October 13, 2026, from <a
+href="https://krebsonsecurity.com/2014/02/target-hackers-broke-in-via-hvac-company/">https://krebsonsecurity.com/2014/02/target-hackers-broke-in-via-hvac-company/</a></p>
+<p>Krebs, B. (2014b, February 12). <em>Email attack on vendor set up
+breach at Target</em>. Krebs on Security. Retrieved October 13, 2026,
+from <a
+href="https://krebsonsecurity.com/2014/02/email-attack-on-vendor-set-up-breach-at-target/">https://krebsonsecurity.com/2014/02/email-attack-on-vendor-set-up-breach-at-target/</a></p>
+<p>Microsoft. (2026, August 24). <em>Shared responsibility in the
+cloud</em>. Microsoft Learn. Retrieved October 13, 2026, from <a
+href="https://learn.microsoft.com/en-us/azure/security/fundamentals/shared-responsibility">https://learn.microsoft.com/en-us/azure/security/fundamentals/shared-responsibility</a></p>
+<p>National Institute of Standards and Technology. (2024). <em>The NIST
+Cybersecurity Framework (CSF) 2.0</em> (NIST CSWP 29). <a
+href="https://doi.org/10.6028/NIST.CSWP.29">https://doi.org/10.6028/NIST.CSWP.29</a></p>
+<p>PCI Security Standards Council. (2024). <em>Payment Card Industry
+Data Security Standard</em> (Version 4.0.1). Retrieved October 13, 2026,
+from <a
+href="https://www.pcisecuritystandards.org/document_library/">https://www.pcisecuritystandards.org/document_library/</a></p>
+<p>Roman, J. (2014, March 26). <em>Senate report analyzes Target
+breach</em>. BankInfoSecurity, Information Security Media Group.
+Retrieved October 13, 2026, from <a
+href="https://www.bankinfosecurity.com/senate-report-analyzes-target-breach-a-6677">https://www.bankinfosecurity.com/senate-report-analyzes-target-breach-a-6677</a></p>
+<p>Rose, S., Borchert, O., Mitchell, S., &amp; Connelly, S. (2020).
+<em>Zero trust architecture</em> (NIST Special Publication 800-207).
+National Institute of Standards and Technology. <a
+href="https://doi.org/10.6028/NIST.SP.800-207">https://doi.org/10.6028/NIST.SP.800-207</a></p>
+<p>Target Corporation. (2013, December 19). <em>Target confirms
+unauthorized access to payment card data in U.S. stores</em> [Press
+release]. Retrieved October 13, 2026, from <a
+href="https://corporate.target.com/press/release/2013/12/target-confirms-unauthorized-access-to-payment-card-data-in-u-s-stores">https://corporate.target.com/press/release/2013/12/target-confirms-unauthorized-access-to-payment-card-data-in-u-s-stores</a></p>
+<nav class="pn" aria-label="Lessons"><a href="S01-lab.html">← Lab 01 — Sector threat profile in ATT&amp;CK Navigator</a><a href="S02-lab.html">Lab 02 — Hybrid network critique →</a></nav></main></body></html>

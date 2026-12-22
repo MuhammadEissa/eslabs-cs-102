@@ -1,0 +1,40 @@
+flow_id,src_zone,src_host,src_ip,dst_zone,dst_host,dst_ip,dst_port,protocol,encrypted,mfa,sessions_7d,rule_name,business_purpose
+FL-01,INET,any,any,DMZ,GMB-WAF-01,10.10.10.10,443,tcp,yes,n/a,46055,FW-EDGE-010,Customer internet banking
+FL-02,INET,any,any,DMZ,GMB-MTA-01,10.10.10.20,25,tcp,yes,n/a,21499,FW-EDGE-020,Inbound email (STARTTLS)
+FL-03,INET,any,any,DMZ,GMB-VPN-01,10.10.10.30,443,tcp,yes,n/a,19117,FW-EDGE-030,Staff remote-access VPN
+FL-04,DMZ,GMB-WAF-01,10.10.10.10,APP,GMB-APP-01,10.30.10.11,8443,tcp,yes,n/a,220,FW-INT-110,Reverse proxy to internet banking application
+FL-05,DMZ,GMB-MTA-01,10.10.10.20,APP,GMB-EXCH-01,10.30.10.25,25,tcp,yes,n/a,355,FW-INT-120,Relay inbound mail to internal mail server
+FL-06,DMZ,GMB-WAF-01,10.10.10.10,CORE,GMB-CBS-DB-01,10.30.20.21,1521,tcp,no,n/a,257,FW-INT-125,Exchange-rate widget on the public website reads rates from the core database (added 2019)
+FL-07,APP,GMB-APP-01,10.30.10.11,CORE,GMB-CBS-DB-01,10.30.20.21,1521,tcp,yes,n/a,204,FW-INT-210,Internet banking reads and posts transactions
+FL-08,APP,GMB-API-01,10.30.10.12,CORE,GMB-CARD-01,10.30.20.31,8443,tcp,yes,n/a,147,FW-INT-220,Card management API
+FL-09,USR,10.20.40.0/24,10.20.40.0/24,APP,GMB-APP-01,10.30.10.11,443,tcp,yes,n/a,48895,FW-INT-310,Staff portal
+FL-10,USR,10.20.0.0/16,10.20.0.0/16,APP,GMB-EXCH-01,10.30.10.25,443,tcp,yes,n/a,8841,FW-INT-320,Mail clients
+FL-11,USR,GMB-WS-0144,10.20.40.144,CORE,GMB-CBS-DB-01,10.30.20.21,1521,tcp,no,n/a,319,FW-INT-330,Finance reconciliation queries from a SQL client
+FL-12,USR,GMB-WS-0101,10.20.40.101,APP,GMB-APP-01,10.30.10.11,3389,tcp,yes,n/a,85,FW-INT-340,IT administrator Remote Desktop to the application server
+FL-13,USR,10.20.0.0/16,10.20.0.0/16,DMZ,GMB-PRX-01,10.10.10.40,8080,tcp,yes,n/a,27453,FW-INT-350,Web browsing through the proxy
+FL-14,DMZ,GMB-PRX-01,10.10.10.40,INET,any,any,443,tcp,yes,n/a,338,FW-EDGE-110,Proxy egress
+FL-15,USR,10.20.40.96/28,10.20.40.96/28,MGT,GMB-JMP-01,10.40.0.10,443,tcp,yes,yes,36879,FW-INT-410,IT administrators reach the jump host gateway
+FL-16,USR,GMB-WS-0102,10.20.40.102,MGT,GMB-JMP-01,10.40.0.10,443,tcp,yes,no,61,FW-INT-415,"Service desk lead; MFA exemption group ""break-glass"""
+FL-17,MGT,GMB-JMP-01,10.40.0.10,APP,10.30.10.0/24,10.30.10.0/24,3389,tcp,yes,n/a,273,FW-INT-510,Administration of application servers
+FL-18,MGT,GMB-JMP-01,10.40.0.10,CORE,10.30.20.0/24,10.30.20.0/24,22,tcp,yes,n/a,151,FW-INT-520,Administration of core systems
+FL-19,MGT,GMB-JMP-01,10.40.0.10,DMZ,10.10.10.0/24,10.10.10.0/24,22,tcp,yes,n/a,393,FW-INT-530,Administration of DMZ appliances
+FL-20,USR,10.20.0.0/16,10.20.0.0/16,MGT,GMB-SIEM-01,10.40.0.50,9997,tcp,yes,n/a,4352,FW-INT-610,Workstation log forwarding
+FL-21,APP,10.30.10.0/24,10.30.10.0/24,MGT,GMB-SIEM-01,10.40.0.50,9997,tcp,yes,n/a,56911,FW-INT-620,Application server log forwarding
+FL-22,CORE,10.30.20.0/24,10.30.20.0/24,MGT,GMB-SIEM-01,10.40.0.50,514,udp,no,n/a,5730,FW-INT-630,Core system syslog
+FL-23,BKP,GMB-BKP-01,10.40.10.5,APP,10.30.10.0/24,10.30.10.0/24,10000,tcp,yes,n/a,56,FW-INT-710,Nightly backup of application servers
+FL-24,BKP,GMB-BKP-01,10.40.10.5,CORE,10.30.20.0/24,10.30.20.0/24,10000,tcp,yes,n/a,81,FW-INT-720,Nightly backup of core systems
+FL-25,USR,10.20.0.0/16,10.20.0.0/16,BKP,GMB-BKP-01,10.40.10.5,445,tcp,no,n/a,2426,FW-INT-730,"Staff copy files to a ""personal backup"" share"
+FL-26,CLD,GMB-CLD-VM-03,10.50.1.23,APP,GMB-API-01,10.30.10.12,443,tcp,yes,n/a,381,VPN-S2S-010,Analytics pulls anonymised statistics from the API
+FL-27,CLD,10.50.1.0/24,10.50.1.0/24,CORE,GMB-CBS-DB-01,10.30.20.21,1521,tcp,yes,n/a,29124,VPN-S2S-020,Nightly extract of customer records for the analytics model
+FL-28,CLD,10.50.1.0/24,10.50.1.0/24,MGT,GMB-SIEM-01,10.40.0.50,9997,tcp,yes,n/a,40079,VPN-S2S-030,Cloud log forwarding
+FL-29,INET,any,any,CLD,GMB-CLB-01,10.50.0.10,443,tcp,yes,n/a,61304,NSG-WEB-100,Public analytics dashboard
+FL-30,INET,any,any,CLD,GMB-CLD-VM-03,10.50.1.23,22,tcp,yes,n/a,15967,NSG-VM-200,Data scientist SSH access (security group allows any source address)
+FL-31,VND,198.51.100.24,198.51.100.24,MGT,GMB-JMP-01,10.40.0.10,443,tcp,yes,yes,192,FW-EDGE-210,Card-switch vendor support through the jump host
+FL-32,VND,198.51.100.24,198.51.100.24,CORE,GMB-ATM-SW-01,10.30.20.41,3389,tcp,yes,no,144,FW-EDGE-220,ATM vendor direct support (permanent rule)
+FL-33,CORE,GMB-CBS-DB-01,10.30.20.21,INET,any,any,443,tcp,yes,n/a,26,FW-EDGE-310,Database licence check to the vendor
+FL-34,APP,GMB-APP-01,10.30.10.11,APP,GMB-API-01,10.30.10.12,8443,tcp,no,n/a,213,(same zone),Application calls the API gateway
+FL-35,USR,10.20.40.0/24,10.20.40.0/24,USR,10.20.60.0/24,10.20.60.0/24,445,tcp,no,n/a,7721,(same zone),HQ and branch workstations reach each other's file shares
+FL-36,MGT,GMB-JMP-01,10.40.0.10,CLD,10.50.1.0/24,10.50.1.0/24,22,tcp,yes,n/a,28,VPN-S2S-040,Administration of cloud virtual machines
+FL-37,DMZ,GMB-VPN-01,10.10.10.30,USR,10.20.0.0/16,10.20.0.0/16,*,any,yes,yes,389,FW-INT-140,VPN users get the same access as office users
+FL-38,APP,GMB-EXCH-01,10.30.10.25,INET,any,any,25,tcp,yes,n/a,327,FW-EDGE-320,Outbound mail sent directly to recipients' servers
+FL-39,APP,GMB-EXCH-01,10.30.10.25,DMZ,GMB-MTA-01,10.10.10.20,25,tcp,yes,n/a,5,FW-INT-130,Outbound mail through the relay

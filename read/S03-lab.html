@@ -1,0 +1,576 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lab 03 — CIS baselines on Windows Server and Ubuntu | Cybersecurity 102</title><meta name="description" content="Session 03: Hardening &amp; Configuration Baselines"><link rel="icon" href="../assets/icon.png"><link rel="stylesheet" href="../assets/read.css"></head><body><div class="bar"><div><a href="../index.html">Cybersecurity 102</a><a href="https://github.com/MuhammadEissa/eslabs-cs-102/blob/main/sessions/03-hardening-configuration-baselines/lab.md">View on GitHub</a></div></div><main><p class="ses">Session 03: Hardening &amp; Configuration Baselines</p><h1>Lab 03 — CIS baselines on Windows Server and Ubuntu</h1><div class="files"><h2>Files for this practice</h2><ul><li><a href="../sessions/03-hardening-configuration-baselines/files/lab03_baseline.json" download>Lab 03 baseline: Gulf Meridian Bank server hardening baseline and exception register (synthetic)</a></li><li><a href="../sessions/03-hardening-configuration-baselines/files/lab03_assessment.json" download>Lab 03 assessment: one baseline assessment run over eight servers (synthetic)</a></li><li><a href="../sessions/03-hardening-configuration-baselines/worksheet.txt" download>Worksheet to fill in</a></li></ul></div><h2 id="objectives">Objectives</h2>
+<p>In two and a half hours you apply a server hardening baseline, prove
+each setting with command output, and then investigate drift across a
+server estate. Part A is where the routes differ: on the tool route you
+harden your own Windows Server and Ubuntu VMs; on the evidence-pack
+route you work from the assessment records in the pack. Part B (drift
+analysis) and Part C (regulatory mapping) use the evidence pack on both
+routes, because no learner has an eight-server bank estate at home.
+Tool-route learners also run a short drift drill on their own VMs.
+Everything is submitted through the <strong>Lab 03
+deliverable</strong>.</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>ID</th>
+<th>Objective</th>
+<th>Bloom</th>
+<th>Lab parts</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>O3.1</td>
+<td>Apply a CIS Benchmark baseline to Windows Server and Ubuntu
+hosts</td>
+<td>Apply</td>
+<td>Part A (Steps 1–5), A1</td>
+</tr>
+<tr class="even">
+<td>O3.2</td>
+<td>Investigate configuration drift by comparing assessment output
+against the approved baseline</td>
+<td>Analyse</td>
+<td>Part B (P3–P5), Step 6, B1–B5</td>
+</tr>
+<tr class="odd">
+<td>O3.3</td>
+<td>Identify the endpoint-hardening requirements in CBUAE ISR and the
+UAE IA Standard that a baseline must evidence</td>
+<td>Remember</td>
+<td>Part C (P6), C1</td>
+</tr>
+</tbody>
+</table></div>
+<p>The baseline is the fictional Gulf Meridian Bank's approved server
+baseline, <code>lab03_baseline.json</code>, attached to this lesson. Its
+controls are written in the bank's own words and informed by CIS
+Benchmark topics. Each control carries two mapping columns:
+<code>banking_mapping</code> (UAE IA Standard and CBUAE ISR control
+areas) and <code>healthcare_mapping</code> (ADHICS domains). Your cohort
+uses one of them: banking cohorts work as Gulf Meridian Bank; healthcare
+cohorts read the same estate as the fictional Al Noor Health and use the
+ADHICS column.</p>
+<p>Mapping: NICE Work Role PD-WRL-007 Vulnerability Analysis · CySA+
+CS0-004 Domain 2.0 Vulnerability Management · NIST CSF 2.0 PR.PS-01 ·
+CIS Benchmarks · UAE IA Standard, CBUAE ISR, ADHICS. The concepts behind
+every step are in the Session 03 notes.</p>
+<h2 id="safety">Safety</h2>
+<blockquote>
+<p><strong>Scope and authorisation</strong></p>
+<ul>
+<li>Work only on your own isolated lab VMs or on the evidence pack on
+your own computer. Do not change or assess the configuration of an
+employer's, university's or anyone else's systems without written
+authorisation; hardening changes can break services.</li>
+<li><strong>Take a snapshot of both VMs before Step 1.</strong> Several
+settings (SSH password login, the host firewall, lockout and NTLM
+levels) can lock you out of a VM if applied in the wrong order.
+Restoring a snapshot is the fix.</li>
+<li>On Ubuntu, keep your VM console (or one working SSH session) open
+while you change SSH and firewall settings, and test a new login before
+you close it.</li>
+<li>The evidence pack is synthetic. Its internal addresses are private
+(RFC 1918) addresses; do not try to reach them.</li>
+<li>UAE Federal Decree-Law No. 34 of 2021 on Combatting Rumours and
+Cybercrimes criminalises unauthorised access to information systems.
+Your lab VMs and the provided files are your only authorised scope in
+this course.</li>
+</ul>
+</blockquote>
+<h2 id="tool-procedure">Tool procedure</h2>
+<p><strong>Time:</strong> 150 minutes (Part A, Steps 1–5: 70 minutes;
+Step 6 drift drill: 15 minutes; Part B on the evidence pack: 45 minutes;
+Part C: 20 minutes). If you have no lab VMs, skip to the next section:
+it covers Parts A to C on the evidence pack.</p>
+<h3 id="environment">Environment</h3>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Windows VM</td>
+<td>Windows Server 2022 (evaluation edition is fine), stand-alone (not
+domain-joined), PowerShell run as Administrator</td>
+</tr>
+<tr class="even">
+<td>Ubuntu VM</td>
+<td>Ubuntu Server 24.04 LTS, a user with <code>sudo</code></td>
+</tr>
+<tr class="odd">
+<td>Network</td>
+<td>Host-only or NAT network between your own VMs; no bridging onto a
+work network</td>
+</tr>
+<tr class="even">
+<td>Baseline</td>
+<td><code>lab03_baseline.json</code> (this lesson); read it with any
+text editor or <code>jq</code></td>
+</tr>
+<tr class="odd">
+<td>Benchmarks (optional reading)</td>
+<td>The CIS Benchmark PDFs for your two OS versions, from the CIS
+website (free PDF download); cite name, version and recommendation
+numbers exactly as printed</td>
+</tr>
+</tbody>
+</table></div>
+<p>You apply the bank's baseline, not a whole CIS Benchmark. The
+commands below set and check the controls in
+<code>lab03_baseline.json</code>. Record your actual output in the
+worksheet: tool-route answers are graded against your own pasted
+evidence. If a command prints something different on your build (a newer
+PowerShell module, a different Ubuntu image), use what your system
+prints and say so.</p>
+<h3 id="step-1--before-state-evidence-windows-server-10-min">Step 1 —
+Before-state evidence, Windows Server (≈10 min)</h3>
+<p>Open PowerShell as Administrator and run:</p>
+<pre class="powershell"><code>New-Item -ItemType Directory -Force C:\Lab03 | Out-Null
+&amp; {
+  Get-Date -Format o; hostname
+  net accounts
+  secedit /export /cfg C:\Lab03\secpol.inf | Out-Null
+  Select-String -Path C:\Lab03\secpol.inf -Pattern &#39;MinimumPasswordLength|PasswordComplexity|LockoutBadCount|LmCompatibilityLevel&#39;
+  Get-SmbServerConfiguration | Select-Object EnableSMB1Protocol
+  Get-LocalUser -Name Guest | Select-Object Name, Enabled
+  auditpol /get /subcategory:&quot;Logon&quot;
+  auditpol /get /subcategory:&quot;Process Creation&quot;
+  Get-ItemProperty &#39;HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System\Audit&#39; -ErrorAction SilentlyContinue | Select-Object ProcessCreationIncludeCmdLine_Enabled
+  Get-NetFirewallProfile -Profile Domain | Select-Object Name, Enabled
+  Get-ItemProperty &#39;HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp&#39; | Select-Object UserAuthentication
+  Get-WinEvent -ListLog Security | Select-Object LogName, MaximumSizeInBytes
+  Get-ItemProperty &#39;HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System&#39; | Select-Object InactivityTimeoutSecs
+  winrm get winrm/config/service/auth
+} *&gt;&amp;1 | Out-File -Encoding utf8 C:\Lab03\before.txt
+Get-Content C:\Lab03\before.txt</code></pre>
+<p>Expected: a text file with the time, the host name and one block per
+check, in the forms <code>&lt;setting name&gt; &lt;value&gt;</code> and
+<code>&lt;property&gt; : &lt;value&gt;</code>. A property that prints
+empty means the value is not set, so Windows uses its default; record it
+as <code>not set</code>. Note each control's starting value: some
+defaults already meet the baseline.</p>
+<h3 id="step-2--before-state-evidence-ubuntu-10-min">Step 2 —
+Before-state evidence, Ubuntu (≈10 min)</h3>
+<pre class="bash"><code>{
+  date -u +%FT%TZ; hostname
+  sudo sshd -T | grep -Ei &#39;^(permitrootlogin|passwordauthentication|maxauthtries|x11forwarding) &#39;
+  sysctl net.ipv4.ip_forward kernel.randomize_va_space
+  sudo ufw status | head -1
+  systemctl is-enabled auditd; systemctl is-active auditd
+  stat -c &#39;%a %U %G&#39; /etc/shadow
+  apt-config dump | grep &#39;APT::Periodic::Unattended-Upgrade&#39;
+  grep -E &#39;^\s*minlen&#39; /etc/security/pwquality.conf
+  timedatectl show -p NTPSynchronized
+} 2&gt;&amp;1 | tee ~/lab03-before.txt</code></pre>
+<p>Expected: one line per check, such as
+<code>&lt;keyword&gt; &lt;value&gt;</code>,
+<code>&lt;parameter&gt; = &lt;value&gt;</code>,
+<code>Status: &lt;state&gt;</code>, <code>&lt;state&gt;</code> and
+<code>&lt;mode&gt; &lt;owner&gt; &lt;group&gt;</code>. Errors such as
+"No such file" or "not-found" are evidence too: they mean a package (for
+example <code>auditd</code> or <code>libpam-pwquality</code>) is not
+installed yet. Keep them.</p>
+<h3 id="step-3--apply-the-baseline-windows-server-20-min">Step 3 — Apply
+the baseline, Windows Server (≈20 min)</h3>
+<pre class="powershell"><code>net accounts /minpwlen:14 /lockoutthreshold:5 /lockoutduration:15 /lockoutwindow:15
+Set-SmbServerConfiguration -EnableSMB1Protocol $false -Force
+Disable-LocalUser -Name Guest
+auditpol /set /subcategory:&quot;Logon&quot; /success:enable /failure:enable
+auditpol /set /subcategory:&quot;Process Creation&quot; /success:enable
+New-Item -Path &#39;HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System\Audit&#39; -Force | Out-Null
+Set-ItemProperty -Path &#39;HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System\Audit&#39; -Name ProcessCreationIncludeCmdLine_Enabled -Value 1 -Type DWord
+Set-NetFirewallProfile -Profile Domain -Enabled True
+Set-ItemProperty -Path &#39;HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp&#39; -Name UserAuthentication -Value 1
+wevtutil sl Security /ms:201326592
+Set-ItemProperty -Path &#39;HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System&#39; -Name InactivityTimeoutSecs -Value 900 -Type DWord
+Set-Item -Path WSMan:\localhost\Service\Auth\Basic -Value $false</code></pre>
+<p>Two controls are set in the <strong>Local Security Policy</strong>
+console (<code>secpol.msc</code>), because no single built-in command
+sets them cleanly:</p>
+<ol type="1">
+<li>Account Policies → Password Policy → <strong>Password must meet
+complexity requirements</strong> → Enabled.</li>
+<li>Local Policies → Security Options → <strong>Network security: LAN
+Manager authentication level</strong> → "Send NTLMv2 response only.
+Refuse LM &amp; NTLM".</li>
+</ol>
+<p>Expected: each command returns without an error (most print nothing;
+<code>net accounts</code> and <code>auditpol</code> print a success
+message). If a command fails, record the error and the control ID; that
+is a candidate exception, not a reason to skip the evidence.</p>
+<h3 id="step-4--apply-the-baseline-ubuntu-20-min">Step 4 — Apply the
+baseline, Ubuntu (≈20 min)</h3>
+<p>Before you disable SSH password logins, make sure you can log in with
+a key, or work on the VM console.</p>
+<pre class="bash"><code># SSH: a drop-in that is read first (sshd uses the first value it obtains)
+sudo tee /etc/ssh/sshd_config.d/01-baseline.conf &gt;/dev/null &lt;&lt;&#39;EOF&#39;
+PermitRootLogin no
+PasswordAuthentication no
+MaxAuthTries 4
+X11Forwarding no
+EOF
+sudo sshd -t &amp;&amp; sudo systemctl restart ssh
+
+# Kernel parameters
+printf &#39;net.ipv4.ip_forward = 0\nkernel.randomize_va_space = 2\n&#39; | sudo tee /etc/sysctl.d/60-baseline.conf
+sudo sysctl --system &gt;/dev/null
+
+# Host firewall: allow SSH first, then enable
+sudo ufw allow OpenSSH
+sudo ufw --force enable
+
+# Audit daemon, password quality, updates, time
+sudo apt-get install -y auditd libpam-pwquality unattended-upgrades
+sudo systemctl enable --now auditd
+sudo sed -i -E &#39;s/^#? *minlen *=.*/minlen = 14/&#39; /etc/security/pwquality.conf
+grep -q &#39;^minlen&#39; /etc/security/pwquality.conf || echo &#39;minlen = 14&#39; | sudo tee -a /etc/security/pwquality.conf
+printf &#39;APT::Periodic::Update-Package-Lists &quot;1&quot;;\nAPT::Periodic::Unattended-Upgrade &quot;1&quot;;\n&#39; | sudo tee /etc/apt/apt.conf.d/20auto-upgrades
+sudo timedatectl set-ntp true
+
+# Shadow file permissions (640 root:shadow or stricter)
+sudo chown root:shadow /etc/shadow &amp;&amp; sudo chmod 640 /etc/shadow</code></pre>
+<p>Expected: no errors; <code>sshd -t</code> prints nothing when the
+syntax is valid; <code>ufw</code> reports that the firewall is active
+and enabled on system start-up. Open a <strong>new</strong> SSH session
+(or log in again on the console) before you close the old one.</p>
+<h3
+id="step-5--after-state-evidence-and-the-comparison-table-10-min">Step 5
+— After-state evidence and the comparison table (≈10 min)</h3>
+<p>Run Step 1 again with the output file
+<code>C:\Lab03\after.txt</code>, and Step 2 again with
+<code>~/lab03-after.txt</code>. Then build one table per platform:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Control ID</th>
+<th>Expected (from the baseline)</th>
+<th>Before</th>
+<th>After</th>
+<th>Meets the rule?</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>&lt;control ID&gt;</code></td>
+<td><code>&lt;expected&gt;</code></td>
+<td><code>&lt;before value&gt;</code></td>
+<td><code>&lt;after value&gt;</code></td>
+<td><code>&lt;yes / no&gt;</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Expected: one row for every control of that platform in
+<code>lab03_baseline.json</code>. Any "no" in the After column needs a
+reason (an error you recorded, a setting your build does not have) and
+is a drift finding on your own VM.</p>
+<h3 id="step-6--drift-drill-15-min">Step 6 — Drift drill (≈15 min)</h3>
+<p>Drift is easiest to understand when you cause it. Make one unapproved
+change on each VM, collect evidence again, compare, then restore.</p>
+<p>Windows (simulates an administrator "temporarily" removing the
+lockout):</p>
+<pre class="powershell"><code>net accounts /lockoutthreshold:0
+# re-run the Step 1 block with the output file C:\Lab03\drill.txt, then:
+Compare-Object (Get-Content C:\Lab03\after.txt) (Get-Content C:\Lab03\drill.txt)
+net accounts /lockoutthreshold:5</code></pre>
+<p>Ubuntu (simulates a vendor package that drops its own SSH settings in
+place):</p>
+<pre class="bash"><code>echo &#39;PasswordAuthentication yes&#39; | sudo tee /etc/ssh/sshd_config.d/00-vendor.conf
+sudo sshd -t &amp;&amp; sudo systemctl restart ssh
+# re-run the Step 2 block with tee ~/lab03-drill.txt, then:
+diff ~/lab03-after.txt ~/lab03-drill.txt
+sudo rm /etc/ssh/sshd_config.d/00-vendor.conf &amp;&amp; sudo systemctl restart ssh</code></pre>
+<p>Expected: <code>Compare-Object</code> prints lines marked
+<code>&lt;=</code> (only in the first file) and <code>=&gt;</code> (only
+in the second); <code>diff</code> prints <code>&lt;</code> and
+<code>&gt;</code> lines. Besides the timestamp lines, exactly one
+setting per platform should differ. Note <strong>why</strong> the Ubuntu
+change wins even though your own drop-in still says <code>no</code>:
+answer it in checkpoint 3.</p>
+<p>Then do Part B and Part C with the evidence pack (P3–P6 in the next
+section).</p>
+<h2 id="no-tools-use-the-evidence-pack">No tools? Use the evidence
+pack</h2>
+<p>The pack has two files, both attached to this lesson:</p>
+<ul>
+<li><code>lab03_baseline.json</code>: the bank's approved baseline
+(<code>baseline_id</code>, <code>approved</code>, <code>owner</code>),
+its exception register (<code>exceptions</code>: <code>id</code>,
+<code>host</code>, <code>control</code>, <code>reason</code>,
+<code>status</code>, <code>approved_by</code>, <code>expires</code>) and
+its <code>controls</code> (<code>id</code>, <code>platform</code>,
+<code>title</code>, <code>check</code>, <code>expected</code>,
+<code>rule</code>, <code>severity</code>, <code>topic</code>,
+<code>banking_mapping</code>, <code>healthcare_mapping</code>). The
+<code>rule</code> field states the expected value in a form a script can
+test: <code>eq</code> (equal to <code>value</code>), <code>min</code>
+and <code>max</code> (at least or at most <code>value</code>),
+<code>range</code> (between <code>min</code> and <code>max</code>),
+<code>oneOf</code> (one of the listed values) and
+<code>modeAtMost</code> (a Linux permission mode with no bit set that
+<code>value</code> does not set).</li>
+<li><code>lab03_assessment.json</code>: one scripted assessment run
+(<code>assessment_date</code>) over eight servers. Each host has
+<code>host</code>, <code>platform</code>, <code>ip</code>,
+<code>role</code>, <code>assessed_at</code> and <code>results</code>,
+one per control of its platform: <code>control</code>,
+<code>actual</code> (the parsed value, or null), <code>evidence</code>
+(the line the check printed) and, when the check failed,
+<code>error</code>.</li>
+</ul>
+<p><strong>The assessment rule.</strong> Use it exactly; your answers
+are marked against it.</p>
+<ol type="1">
+<li>A result <strong>meets the rule</strong> when its
+<code>actual</code> value satisfies the control's <code>rule</code>.
+Types matter: <code>false</code> is not <code>"False"</code>.</li>
+<li>A result that does not meet the rule is <strong>drift</strong>,
+unless the exception register holds an exception for that host and that
+control whose status is <code>approved</code> and which expires on or
+after the assessment date. Then it is <strong>compliant by
+exception</strong>. An exception that has expired, or that is still
+<code>requested</code>, does not count.</li>
+<li>A result whose <code>actual</code> is null is <strong>not
+evidenced</strong>: neither compliant nor drift. List it separately; it
+needs a working check.</li>
+<li><strong>Compliance</strong> for a host = (results that meet the rule
++ results compliant by exception) ÷ (controls for that host's platform),
+as a percentage rounded to the nearest whole percent. Drift and not
+evidenced both count against it.</li>
+<li>A control is <strong>systemic</strong> when it is drift on every
+assessed host of its platform.</li>
+</ol>
+<p>Use <strong>jq</strong> (free, for Windows, macOS and Linux, from <a
+href="https://jqlang.org">https://jqlang.org</a>) or a spreadsheet. The
+commands were written for jq 1.7 in a Bash or zsh shell; in Windows
+PowerShell, put the filter in a file and run
+<code>jq -r -f filter.jq &lt;file&gt;</code>. Paste each command and its
+output into the worksheet.</p>
+<p><strong>P0. Check the files.</strong></p>
+<pre class="bash"><code>jq &#39;.synthetic, (.controls | length), (.exceptions | length)&#39; lab03_baseline.json
+jq &#39;.synthetic, .assessment_date, (.hosts | length)&#39; lab03_assessment.json</code></pre>
+<p>Expected: <code>true</code>, <code>&lt;control count&gt;</code>,
+<code>&lt;exception count&gt;</code>, then <code>true</code>,
+<code>"&lt;date&gt;"</code>, <code>&lt;host count&gt;</code>.</p>
+<p><strong>P1. The baseline.</strong></p>
+<pre class="bash"><code>jq -r &#39;.controls[] | [.id, .platform, .severity, .title, .expected] | @tsv&#39; lab03_baseline.json</code></pre>
+<p>Expected:
+<code>&lt;control ID&gt; &lt;platform&gt; &lt;severity&gt; &lt;title&gt; &lt;expected&gt;</code>
+rows.</p>
+<p><strong>P2 (Part A, pack route). One host's evidence.</strong> List
+the hosts, pick one Windows and one Ubuntu host, and print each one's
+evidence:</p>
+<pre class="bash"><code>jq -r &#39;.hosts[] | [.host, .platform, .role, .assessed_at] | @tsv&#39; lab03_assessment.json
+jq -r --arg h &quot;&lt;HOST&gt;&quot; &#39;.hosts[] | select(.host == $h) | .results[]
+  | [.control, (.actual | tostring), (.evidence // (&quot;(no output: &quot; + .error + &quot;)&quot;))] | @tsv&#39; lab03_assessment.json</code></pre>
+<p>Expected:
+<code>&lt;host&gt; &lt;platform&gt; &lt;role&gt; &lt;assessed_at&gt;</code>
+rows, then
+<code>&lt;control ID&gt; &lt;actual&gt; &lt;evidence line&gt;</code>
+rows for the host you chose. For A1, build the Step 5 table for your two
+hosts with the Before column replaced by the evidence line, and add the
+command you would run on that host to check each control (from the
+<code>check</code> field and the notes).</p>
+<p><strong>P3 (Part B). Compare every result with its rule.</strong>
+This helper does the mechanical comparison; the classification is your
+job.</p>
+<pre class="bash"><code>jq -r --slurpfile b lab03_baseline.json &#39;
+  ($b[0].controls | map({(.id): .}) | add) as $c
+  | .hosts[] | .host as $h | .results[]
+  | $c[.control].rule as $r | .actual as $a
+  | (if $a == null then &quot;NO VALUE&quot;
+     elif $r.op == &quot;eq&quot; then (if $a == $r.value then &quot;meets&quot; else &quot;FAILS&quot; end)
+     elif $r.op == &quot;min&quot; then (if $a &gt;= $r.value then &quot;meets&quot; else &quot;FAILS&quot; end)
+     elif $r.op == &quot;max&quot; then (if $a &lt;= $r.value then &quot;meets&quot; else &quot;FAILS&quot; end)
+     elif $r.op == &quot;range&quot; then (if $a &gt;= $r.min and $a &lt;= $r.max then &quot;meets&quot; else &quot;FAILS&quot; end)
+     elif $r.op == &quot;oneOf&quot; then (if any($r.value[]; . == $a) then &quot;meets&quot; else &quot;FAILS&quot; end)
+     else &quot;CHECK BY HAND&quot; end) as $v
+  | [$h, .control, $c[.control].severity, $v, ($a | tostring), $c[.control].expected] | @tsv&#39; lab03_assessment.json &gt; lab03_compare.tsv
+grep -v &#39;meets&#39; lab03_compare.tsv</code></pre>
+<p>Expected:
+<code>&lt;host&gt; &lt;control ID&gt; &lt;severity&gt; &lt;FAILS | NO VALUE | CHECK BY HAND&gt; &lt;actual&gt; &lt;expected&gt;</code>
+rows, for every result that does not plainly meet its rule. For each
+<code>CHECK BY HAND</code> row, compare the permission modes bit by bit
+(notes, section 4). Then apply rules 2 to 4 of the assessment rule to
+every remaining row.</p>
+<p><strong>P4 (Part B). The exception register and the assessment
+date.</strong></p>
+<pre class="bash"><code>jq -r &#39;.exceptions[] | [.id, .host, .control, .status, (.expires // &quot;-&quot;), .reason] | @tsv&#39; lab03_baseline.json
+jq -r &#39;.assessment_date&#39; lab03_assessment.json</code></pre>
+<p>Expected:
+<code>&lt;exception ID&gt; &lt;host&gt; &lt;control ID&gt; &lt;status&gt; &lt;expires&gt; &lt;reason&gt;</code>
+rows, then <code>&lt;date&gt;</code>. Decide for each exception whether
+it makes its result compliant by exception under rule 2, and say
+why.</p>
+<p><strong>P5 (Part B). Patterns and counts.</strong></p>
+<pre class="bash"><code>jq -r &#39;.hosts[] | .platform&#39; lab03_assessment.json | sort | uniq -c
+awk -F&#39;\t&#39; &#39;$4 == &quot;FAILS&quot; { print $2 }&#39; lab03_compare.tsv | sort | uniq -c | sort -rn</code></pre>
+<p>Expected: <code>&lt;count&gt; &lt;platform&gt;</code> rows (hosts per
+platform), then <code>&lt;count&gt; &lt;control ID&gt;</code> rows, most
+frequent first. A control that fails on as many hosts as its platform
+has is a candidate for systemic drift (rule 5); confirm that none of
+those failures is excused by an exception.</p>
+<p><strong>P6 (Part C). The mapping columns.</strong></p>
+<pre class="bash"><code>jq -r &#39;.controls[] | [.id, .severity, .banking_mapping, .healthcare_mapping] | @tsv&#39; lab03_baseline.json</code></pre>
+<p>Expected:
+<code>&lt;control ID&gt; &lt;severity&gt; &lt;banking mapping&gt; &lt;healthcare mapping&gt;</code>
+rows. Use the column for your cohort's sector.</p>
+<p><strong>Spreadsheet instead of jq.</strong> Excel can open each JSON
+file through Get Data → From File → From JSON (Power Query); expand
+<code>controls</code>, <code>exceptions</code> and <code>hosts</code> →
+<code>results</code> into tables, then join results to controls on the
+control ID with a lookup and add a column with your verdict. Or run P3
+once and open <code>lab03_compare.tsv</code> in any spreadsheet.</p>
+<p><strong>Part B questions (both routes, on the evidence
+pack).</strong></p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>ID</th>
+<th>Question</th>
+<th>Builds on</th>
+<th>Objective</th>
+<th>Points</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>B1</td>
+<td>For every host in the assessment, list its drift (control IDs), its
+results compliant by exception, its not-evidenced results, and its
+compliance percentage under the assessment rule.</td>
+<td>P3–P4</td>
+<td>O3.2</td>
+<td>20</td>
+</tr>
+<tr class="even">
+<td>B2</td>
+<td>For each exception in the register, state whether it makes its
+result compliant by exception on the assessment date, and why.</td>
+<td>P4</td>
+<td>O3.2</td>
+<td>10</td>
+</tr>
+<tr class="odd">
+<td>B3</td>
+<td>Which controls are systemic drift? For each, give the most likely
+root cause and the one change that would fix it on every host.</td>
+<td>P5</td>
+<td>O3.2</td>
+<td>10</td>
+</tr>
+<tr class="even">
+<td>B4</td>
+<td>List the five drift findings you would fix first, in order, and
+justify the order with severity, the host's role and its exposure.</td>
+<td>B1</td>
+<td>O3.2</td>
+<td>10</td>
+</tr>
+<tr class="odd">
+<td>B5</td>
+<td>Describe your drift detection method: the command or comparison that
+found the drift, with its output. Tool route: your Step 6 drill (the
+change, the comparison output and how you restored the baseline).
+Evidence pack: your P3 and P5 commands, and how you classified the
+<code>CHECK BY HAND</code> and <code>NO VALUE</code> rows.</td>
+<td>Step 6 or P3–P5</td>
+<td>O3.2</td>
+<td>15</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Part C question.</strong></p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>ID</th>
+<th>Question</th>
+<th>Builds on</th>
+<th>Objective</th>
+<th>Points</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>C1</td>
+<td>Choose five drift findings from B1. For each, give the control, the
+mapping from your sector's column, and the evidence an examiner would
+expect to see once it is fixed. Then name the five kinds of evidence a
+baseline programme must be able to show (notes, section 8).</td>
+<td>P6</td>
+<td>O3.3</td>
+<td>10</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Part A question.</strong></p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>ID</th>
+<th>Question</th>
+<th>Builds on</th>
+<th>Objective</th>
+<th>Points</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>A1</td>
+<td>Tool route: your Step 5 tables for both VMs (every baseline control,
+before and after, with the command output). Evidence pack: the P2 tables
+for one Windows and one Ubuntu host, with the check command for each
+control. In both routes, name one control where the configured value and
+the effective value can differ, and how you checked the effective
+value.</td>
+<td>Steps 1–5 or P2</td>
+<td>O3.1</td>
+<td>25</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="checkpoint-questions">Checkpoint questions</h2>
+<p>Answer these in the worksheet, in two to four sentences each.</p>
+<ol type="1">
+<li>What is the difference between a benchmark and a baseline? Why does
+the bank's baseline not copy a CIS Benchmark word for word?</li>
+<li>Why does the baseline say "5 or fewer, but not 0" for the account
+lockout threshold, rather than simply "5 or fewer"?</li>
+<li>In the Step 6 drill (or, on the pack route, in the notes'
+description of <code>sshd</code> drop-ins), why does a setting in
+<code>00-vendor.conf</code> beat the same setting in
+<code>01-baseline.conf</code>? Which command shows the value the SSH
+server actually uses?</li>
+<li>Explain why a <code>/etc/shadow</code> mode of 600 meets "640 or
+more restrictive" while 644 and 660 do not.</li>
+<li>An exception's status is <code>approved</code> but its expiry date
+has passed. What is the result, and who should act?</li>
+<li>Why is "not evidenced" kept separate from drift? What would you do
+about it?</li>
+<li>One control drifts on every host of a platform. What does that tell
+you that a single-host drift does not, and why does it matter for
+servers built next month?</li>
+<li>Which Windows setting from this baseline must be enabled before the
+Session 04 process hunts can see command lines in event 4688?</li>
+</ol>
+<h2 id="deliverable-checklist">Deliverable checklist</h2>
+<p>Submit the <strong>Lab 03 deliverable</strong> (paste text only; no
+screenshots or file uploads) with:</p>
+<ul>
+<li>The route you used for Part A, and on the tool route the Windows
+Server and Ubuntu versions (<code>winver</code> or
+<code>Get-ComputerInfo</code>, and <code>lsb_release -a</code>).</li>
+<li>A1: the comparison tables with command output pasted as text.</li>
+<li>B1–B5: each answer with the command or comparison that produced it
+and its output.</li>
+<li>C1: the five mapped findings and the five kinds of evidence, using
+your cohort's mapping column (banking or ADHICS).</li>
+<li>Answers to checkpoint questions 1–8.</li>
+<li>Confirmation that you changed and assessed only your own lab VMs and
+restored your snapshots or the baseline after the drill.</li>
+</ul>
+<nav class="pn" aria-label="Lessons"><a href="S03-notes.html">← Session 03 notes</a><a href="S04-notes.html">Session 04 notes →</a></nav></main></body></html>

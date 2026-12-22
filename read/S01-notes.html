@@ -1,0 +1,1036 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Session 01 notes | Cybersecurity 102</title><meta name="description" content="Session 01: Threat Landscape &amp; Adversary Frameworks"><link rel="icon" href="../assets/icon.png"><link rel="stylesheet" href="../assets/read.css"></head><body><div class="bar"><div><a href="../index.html">Cybersecurity 102</a><a href="https://github.com/MuhammadEissa/eslabs-cs-102/blob/main/sessions/01-threat-landscape-adversary-frameworks/notes.md">View on GitHub</a></div></div><main><p class="ses">Session 01: Threat Landscape &amp; Adversary Frameworks</p><h1>Session 01 notes</h1><h2 id="learning-objectives">Learning objectives</h2>
+<p>By the end of the session, the learner will be able to:</p>
+<ul>
+<li><strong>O1.1 — Classify adversary behaviours in a published breach
+report into ATT&amp;CK v19 tactics and techniques</strong>
+(Understand).</li>
+<li><strong>O1.2 — Differentiate the Cyber Kill Chain, Diamond Model and
+ATT&amp;CK by the analytic question each answers</strong>
+(Analyse).</li>
+<li><strong>O1.3 — Build a sector threat profile (UAE bank or hospital)
+in ATT&amp;CK Navigator with ≥ 10 prioritised techniques</strong>
+(Apply).</li>
+</ul>
+<p><strong>Alignment.</strong> NICE Framework Work Roles PD-WRL-006
+Threat Analysis and PD-WRL-001 Defensive Cybersecurity · CompTIA CySA+
+CS0-004 Domains 1.0 Security Operations and 3.0 Incident Response and
+Management, used as the reference blueprint (this course is not CySA+
+exam preparation) · MITRE ATT&amp;CK v19 (Enterprise).</p>
+<p><strong>Where this session sits.</strong> Cybersecurity 101
+introduced threat actors, attack vectors and malware types: the
+vocabulary of attacks. Cybersecurity 102 starts one level up. Before you
+hunt in a SIEM (Session 04), read a packet capture (Session 05) or rank
+vulnerabilities (Session 06), you need to know which adversaries matter
+to your organisation and what they actually do once they are inside.
+This session gives you three models for describing an intrusion and a
+method for turning published threat reports into a prioritised list of
+behaviours to defend against. The session opens with the course
+pre-test; it measures your starting point and does not count towards
+your grade.</p>
+<h2 id="1-the-threat-picture-for-gcc-banks-and-hospitals">1. The threat
+picture for GCC banks and hospitals</h2>
+<p>A threat picture answers three questions for one organisation: who is
+likely to attack us, why, and how. It is not a list of every attack in
+the news. A UAE bank and a UAE hospital share much of their technology
+(Windows estates, Microsoft 365, VPNs, cloud services, third-party
+suppliers), so they share many techniques, but they attract different
+adversaries for different reasons.</p>
+<p>The adversary groups below are documented in MITRE ATT&amp;CK's group
+pages, which summarise public reporting and cite their sources. They are
+examples of the kinds of actors a GCC defender reads about, not a
+ranking.</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Adversary type</th>
+<th>Example documented in ATT&amp;CK</th>
+<th>What the reporting says</th>
+<th>What it means for a bank or hospital</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>State-aligned espionage</td>
+<td>OilRig (G0049)</td>
+<td>A suspected Iranian group that has targeted Middle Eastern and
+international victims since at least 2014, across the financial,
+government, energy, chemical and telecommunications sectors (MITRE,
+n.d.-b)</td>
+<td>Long, quiet intrusions aimed at credentials and data; defenders must
+detect activity after initial access, not only block it</td>
+</tr>
+<tr class="even">
+<td>State-aligned, destructive or disruptive</td>
+<td>Shamoon wiper (S0140), first used in 2012 (see the case study)</td>
+<td>Wiper malware first used in 2012 by a group calling itself the
+"Cutting Sword of Justice", with later versions in 2016 and 2018 (MITRE,
+n.d.-d)</td>
+<td>Recovery planning and offline backups matter as much as
+detection</td>
+</tr>
+<tr class="odd">
+<td>State-aligned, sector-focused</td>
+<td>APT33 (G0064)</td>
+<td>A suspected Iranian group active since at least 2013 that has
+targeted organisations in the United States, Saudi Arabia and South
+Korea, with a focus on aviation and energy (MITRE, n.d.-a)</td>
+<td>Sector matters: a profile built for an airline is not a profile for
+a bank</td>
+</tr>
+<tr class="even">
+<td>Financially motivated crime</td>
+<td>Ransomware and business email compromise operators (many
+groups)</td>
+<td>Data theft, extortion and payment fraud</td>
+<td>Banks hold money and payment systems; hospitals hold time-critical
+systems and sensitive records, which raises the pressure to pay</td>
+</tr>
+<tr class="odd">
+<td>Insiders and suppliers</td>
+<td>Not a single group</td>
+<td>Misuse of legitimate access, or an attacker riding a supplier's
+access</td>
+<td>Third-party remote access and privileged accounts need the same
+scrutiny as the internet edge</td>
+</tr>
+</tbody>
+</table></div>
+<p>In October 2024, six agencies including CISA and the FBI described
+Iranian actors using password spraying and MFA push bombing against
+organisations in healthcare, government, IT, engineering and energy,
+with the aim of obtaining credentials and network information that could
+be sold to enable access for cybercriminals (CISA et al., 2024). Session
+04 returns to that advisory's detection lessons; here it is a reminder
+that "nation-state" does not always mean exotic malware. Many intrusions
+start with stolen or guessed credentials and ordinary administration
+tools.</p>
+<p>Three habits keep a threat picture honest:</p>
+<ol type="1">
+<li><strong>Use sources you can cite.</strong> Government advisories
+(CISA, the UAE Cybersecurity Council, national CERTs), vendor research
+with technical detail, and the ATT&amp;CK group pages, which link to
+their reporting. A headline is not a source.</li>
+<li><strong>Separate the actor from the behaviour.</strong> Attribution
+is hard and often contested. Behaviours (how the adversary got in, moved
+and stole data) are observable, and they are what your controls and
+detections act on.</li>
+<li><strong>Date everything.</strong> Adversaries change tools and
+infrastructure. A profile built from reporting older than a few years
+needs a "last reviewed" date and a reason why it still applies.</li>
+</ol>
+<h2 id="2-threat-intelligence-that-a-defender-can-act-on">2. Threat
+intelligence that a defender can act on</h2>
+<p>Threat intelligence is information about adversaries that has been
+analysed so that someone can make a decision with it. The same report
+can feed three audiences:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Level</th>
+<th>Audience</th>
+<th>Typical question</th>
+<th>Typical product</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Strategic</td>
+<td>Board, CISO, risk committee</td>
+<td>Which threats should change our investment and risk appetite this
+year?</td>
+<td>A short briefing on actor types, motives and trends for our
+sector</td>
+</tr>
+<tr class="even">
+<td>Operational</td>
+<td>SOC lead, incident response, threat hunting</td>
+<td>Which campaigns and behaviours should we hunt for and prepare to
+respond to now?</td>
+<td>A threat profile: prioritised techniques with detection and
+mitigation status</td>
+</tr>
+<tr class="odd">
+<td>Tactical</td>
+<td>Analysts, detection engineers, firewall and email teams</td>
+<td>Which indicators and patterns should we block or alert on
+today?</td>
+<td>Indicator lists, detection rules, blocklists</td>
+</tr>
+</tbody>
+</table></div>
+<p>Indicators of compromise (IOCs) such as IP addresses, domains and
+file hashes are cheap for an adversary to change: a new domain costs
+little and a recompiled file has a new hash. Behaviours are expensive to
+change: an adversary who relies on stealing credentials from memory, or
+on Remote Desktop for lateral movement, keeps doing so across campaigns.
+That is why this course describes adversaries in tactics, techniques and
+procedures (TTPs) and uses IOCs as supporting evidence. CISA's guidance
+on ATT&amp;CK mapping makes the same point: searching for adversary
+behaviour is "a paradigm shift" from searching for IOCs (CISA,
+2023).</p>
+<p><strong>Procedures</strong> are the concrete way one adversary
+performs a technique: the exact command, tool or sequence. Two groups
+can share a technique and differ completely in procedure. Your
+detections should target the technique where possible and use known
+procedures as test cases.</p>
+<h2 id="3-mitre-attck-v19-structure">3. MITRE ATT&amp;CK v19:
+structure</h2>
+<p>MITRE ATT&amp;CK is a publicly available knowledge base of adversary
+tactics and techniques based on real-world observations. It is organised
+into matrices for three technology domains: Enterprise (Windows, Linux,
+macOS, cloud, network devices, containers and more), Mobile and ICS
+(industrial control systems). This course uses the Enterprise matrix.
+Version 19 was released on 28 April 2026; at release, Enterprise
+ATT&amp;CK held 222 techniques and 475 sub-techniques (MITRE, 2026a). In
+August 2026 MITRE published v19.2, which added new groups and software
+without changing the tactics (MITRE, 2026b).</p>
+<p>The building blocks:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Object</th>
+<th>What it is</th>
+<th>Example (ID format)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Tactic</td>
+<td>The adversary's goal for an action: the "why"</td>
+<td>TA0001 Initial Access</td>
+</tr>
+<tr class="even">
+<td>Technique</td>
+<td>How the adversary achieves the tactic: the "how"</td>
+<td>T1190 Exploit Public-Facing Application</td>
+</tr>
+<tr class="odd">
+<td>Sub-technique</td>
+<td>A more specific way of performing a technique</td>
+<td>T1561.002 Disk Wipe: Disk Structure Wipe</td>
+</tr>
+<tr class="even">
+<td>Procedure</td>
+<td>The specific implementation one adversary used</td>
+<td>"Shamoon overwrites disk structures such as the MBR"</td>
+</tr>
+<tr class="odd">
+<td>Group</td>
+<td>A tracked set of related intrusion activity, often under several
+names</td>
+<td>G0049 OilRig</td>
+</tr>
+<tr class="even">
+<td>Software</td>
+<td>Malware or tools used by adversaries</td>
+<td>S0140 Shamoon</td>
+</tr>
+<tr class="odd">
+<td>Campaign</td>
+<td>Intrusion activity over a defined period with common targets and
+objectives</td>
+<td>C-numbered pages</td>
+</tr>
+<tr class="even">
+<td>Mitigation</td>
+<td>A security concept or technology that prevents a technique from
+succeeding</td>
+<td>M-numbered pages</td>
+</tr>
+<tr class="odd">
+<td>Detection strategy</td>
+<td>A documented approach to detecting a technique, built from data
+components</td>
+<td>DET-numbered pages</td>
+</tr>
+</tbody>
+</table></div>
+<p>Technique IDs have the form T plus four digits; sub-technique IDs add
+a dot and three digits. The ID, not the name, is the stable reference:
+names are sometimes reworded between versions. Always cite the version
+you used, because techniques are added, revised, revoked and deprecated
+in every release.</p>
+<h3 id="the-fifteen-enterprise-tactics-in-v19">The fifteen Enterprise
+tactics in v19</h3>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>ID</th>
+<th>Tactic</th>
+<th>The adversary is trying to…</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>TA0043</td>
+<td>Reconnaissance</td>
+<td>gather information to plan the operation</td>
+</tr>
+<tr class="even">
+<td>TA0042</td>
+<td>Resource Development</td>
+<td>establish resources (infrastructure, accounts, capabilities) to
+support the operation</td>
+</tr>
+<tr class="odd">
+<td>TA0001</td>
+<td>Initial Access</td>
+<td>get into your network</td>
+</tr>
+<tr class="even">
+<td>TA0002</td>
+<td>Execution</td>
+<td>run malicious code</td>
+</tr>
+<tr class="odd">
+<td>TA0003</td>
+<td>Persistence</td>
+<td>keep their foothold across restarts and credential changes</td>
+</tr>
+<tr class="even">
+<td>TA0004</td>
+<td>Privilege Escalation</td>
+<td>gain higher-level permissions</td>
+</tr>
+<tr class="odd">
+<td>TA0005</td>
+<td>Stealth</td>
+<td>hide and conceal their actions, appearing as normal behaviour</td>
+</tr>
+<tr class="even">
+<td>TA0112</td>
+<td>Defense Impairment</td>
+<td>degrade, disable or undermine your defences</td>
+</tr>
+<tr class="odd">
+<td>TA0006</td>
+<td>Credential Access</td>
+<td>steal account names and passwords</td>
+</tr>
+<tr class="even">
+<td>TA0007</td>
+<td>Discovery</td>
+<td>figure out your environment</td>
+</tr>
+<tr class="odd">
+<td>TA0008</td>
+<td>Lateral Movement</td>
+<td>move through your environment</td>
+</tr>
+<tr class="even">
+<td>TA0009</td>
+<td>Collection</td>
+<td>gather data of interest to their goal</td>
+</tr>
+<tr class="odd">
+<td>TA0011</td>
+<td>Command and Control</td>
+<td>communicate with compromised systems to control them</td>
+</tr>
+<tr class="even">
+<td>TA0010</td>
+<td>Exfiltration</td>
+<td>steal data</td>
+</tr>
+<tr class="odd">
+<td>TA0040</td>
+<td>Impact</td>
+<td>manipulate, interrupt or destroy your systems and data</td>
+</tr>
+</tbody>
+</table></div>
+<p>The order is roughly the order of an intrusion, but ATT&amp;CK is a
+matrix, not a sequence. An adversary can skip tactics, repeat them, or
+go back to Discovery after every lateral movement. Some techniques sit
+under several tactics because one action can serve several goals:
+T1053.005 Scheduled Task/Job: Scheduled Task is listed under Execution,
+Persistence and Privilege Escalation, and T1078 Valid Accounts under
+Initial Access, Persistence, Privilege Escalation and Stealth (MITRE,
+n.d.-f; MITRE, n.d.-g). When you map a behaviour, choose the tactic that
+matches <strong>why the adversary did it in that paragraph</strong>, not
+the first tactic on the technique's page.</p>
+<h2 id="4-what-changed-in-v19-stealth-and-defense-impairment">4. What
+changed in v19: Stealth and Defense Impairment</h2>
+<p>For more than a decade the largest ATT&amp;CK tactic was Defense
+Evasion (TA0005). It mixed two very different kinds of behaviour: hiding
+(renaming a binary to look legitimate, deleting files, obfuscating a
+command) and attacking the defences themselves (stopping an antivirus
+service, clearing logs, disabling a firewall). MITRE's April 2026
+release split it in two, which the release notes call one of the biggest
+changes in v19 (MITRE, 2026a):</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Tactic (v19)</th>
+<th>ID</th>
+<th>The adversary is trying to…</th>
+<th>Character</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Stealth</td>
+<td>TA0005 (the old Defense Evasion ID)</td>
+<td>hide and conceal their actions, appearing as normal behaviour</td>
+<td>Blends in; the defences still work but do not notice</td>
+</tr>
+<tr class="even">
+<td>Defense Impairment</td>
+<td>TA0112 (new)</td>
+<td>degrade, disable or undermine the effectiveness and trustworthiness
+of defences</td>
+<td>Interferes directly with defensive systems</td>
+</tr>
+</tbody>
+</table></div>
+<p>The tactic pages state the distinction: Stealth techniques "reduce
+the likelihood of detection by blending in with legitimate activity",
+while Defense Impairment techniques are "characterized by direct
+interference with defensive systems" (MITRE, n.d.-h; MITRE, n.d.-i).</p>
+<p>Consequences for analysts:</p>
+<ul>
+<li><strong>Old reports use old labels.</strong> A 2024 report that says
+"Defense Evasion" means one of the two new tactics; decide which from
+the behaviour. Deleting your own files to hide is Stealth (T1070.004
+Indicator Removal: File Deletion is now listed under Stealth); stopping
+the defender's tools is Defense Impairment.</li>
+<li><strong>Some techniques were revoked.</strong> Impair Defenses
+(T1562) was revoked in v19 and its content moved into a new technique
+under Defense Impairment; the release also added techniques such as
+Disable or Modify System Firewall and Safe Mode Boot, and moved the
+clearing of Windows and Linux logs out of Indicator Removal (MITRE,
+2026a). An ID you remember from an older version may now redirect, so
+<strong>check every ID on attack.mitre.org for the current
+version</strong> before you put it in a report or a Navigator
+layer.</li>
+<li><strong>Detections and metrics change.</strong> If your SOC reports
+"coverage of Defense Evasion", that number must be recalculated against
+the two new tactics.</li>
+</ul>
+<h2 id="5-mapping-a-report-to-attck-o11">5. Mapping a report to
+ATT&amp;CK (O1.1)</h2>
+<p>Mapping is the skill of reading a narrative ("the attacker used the
+support engineer's account to log on to the payments server") and
+recording the behaviour as a tactic and technique, with the sentence
+that justifies it. CISA's best-practice guide, first published in June
+2021 and updated in January 2023 with the MITRE-operated Homeland
+Security Systems Engineering and Development Institute (HSSEDI), sets
+out a repeatable process (CISA, 2023):</p>
+<ol type="1">
+<li><strong>Find the behaviour.</strong> Read for what the adversary did
+on systems and applications, not for indicators. Look for how they got
+in and what they did afterwards, including living-off-the-land use of
+legitimate tools.</li>
+<li><strong>Research the behaviour.</strong> Go back to the original
+reporting for detail; search the ATT&amp;CK website for the key verbs
+("creating a scheduled task", "establishing a connection").</li>
+<li><strong>Translate the behaviour into a tactic.</strong> Ask why the
+adversary did it: to steal data, destroy it, escalate privileges?</li>
+<li><strong>Identify the technique.</strong> Read the technique
+descriptions under that tactic and pick the one that matches what
+happened.</li>
+<li><strong>Identify the sub-technique.</strong> Map to the parent
+technique only when the report does not give enough detail for a
+sub-technique.</li>
+<li><strong>Compare your results with other analysts.</strong> Peer
+review exposes bias and missed mappings.</li>
+</ol>
+<p>The guide groups common mistakes into three kinds (CISA, 2023), and
+each has a habit that prevents it:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Mistake</th>
+<th>Example</th>
+<th>Habit that prevents it</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Leaping to conclusions</td>
+<td>Choosing a technique from one word ("port 443") without confirming
+the behaviour (was it really HTTPS?)</td>
+<td>Quote the sentence that proves the mapping; if no sentence proves
+it, write "insufficient detail"</td>
+</tr>
+<tr class="even">
+<td>Missed opportunities</td>
+<td>Mapping access through an external VPN to External Remote Services
+(T1133) but missing Valid Accounts (T1078) when the report says
+legitimate credentials were used</td>
+<td>Ask "what else had to be true for this to happen?"</td>
+</tr>
+<tr class="odd">
+<td>Miscategorisation</td>
+<td>Mapping malware that deletes arbitrary files to Data Destruction
+(T1485, Impact) when it was deleting its own traces, which is Indicator
+Removal: File Deletion (T1070.004)</td>
+<td>Decide the tactic from the purpose before choosing the
+technique</td>
+</tr>
+</tbody>
+</table></div>
+<p>Two more pitfalls are specific to intermediate analysts:</p>
+<ul>
+<li><strong>Mapping the tool, not the behaviour.</strong> "The adversary
+used PsExec" is not a mapping. PsExec can create a service, execute
+remotely and move laterally; the report's sentence tells you which of
+those it did.</li>
+<li><strong>Over-mapping.</strong> A paragraph that mentions a process
+name is not evidence of every technique that process can perform. One
+well-supported technique per behaviour beats five speculative ones.</li>
+</ul>
+<p>The guide also warns about biases in the reporting you map from:
+novelty bias (new techniques get written up more), visibility bias (each
+vendor sees only part of the picture), producer bias (some organisations
+publish far more than others), victim bias (some victims report more)
+and availability bias (well-known techniques are named more often)
+(CISA, 2023). A sector profile built from five vendor blogs inherits all
+five.</p>
+<p><strong>Recording a mapping.</strong> A defensible mapping has four
+parts: the evidence (quoted or paraphrased), the tactic, the technique
+or sub-technique with its ID and name as shown on the current ATT&amp;CK
+page, and a confidence note when the evidence is thin. For example, from
+a fictional report: <em>"The operator scheduled a task named UpdateCheck
+to run the loader every hour"</em> → Persistence · T1053.005 Scheduled
+Task/Job: Scheduled Task · high confidence (the report names the
+scheduled task).</p>
+<h2 id="6-the-cyber-kill-chain">6. The Cyber Kill Chain</h2>
+<p>In 2011 Hutchins, Cloppert and Amin of Lockheed Martin published
+<em>Intelligence-Driven Computer Network Defense Informed by Analysis of
+Adversary Campaigns and Intrusion Kill Chains</em>. They borrowed the
+military idea of a kill chain (a sequence of steps, each of which must
+succeed) and defined seven phases for an intrusion (Hutchins et al.,
+2011):</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Phase</th>
+<th>Definition (paraphrased from the paper)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1. Reconnaissance</td>
+<td>Research, identification and selection of targets</td>
+</tr>
+<tr class="even">
+<td>2. Weaponization</td>
+<td>Coupling a remote access trojan with an exploit into a deliverable
+payload, often a document</td>
+</tr>
+<tr class="odd">
+<td>3. Delivery</td>
+<td>Transmission of the weapon to the target, for example as an email
+attachment, through a website or on USB media</td>
+</tr>
+<tr class="even">
+<td>4. Exploitation</td>
+<td>Triggering the intruder's code, through a vulnerability, the user,
+or an auto-execute feature</td>
+</tr>
+<tr class="odd">
+<td>5. Installation</td>
+<td>Installing a backdoor that gives persistence</td>
+</tr>
+<tr class="even">
+<td>6. Command and Control (C2)</td>
+<td>An outbound channel that gives the intruder "hands on the keyboard"
+access</td>
+</tr>
+<tr class="odd">
+<td>7. Actions on Objectives</td>
+<td>What the intruder came for: usually exfiltration; also integrity or
+availability attacks, or a hop point for further compromise</td>
+</tr>
+</tbody>
+</table></div>
+<p>The model's real contribution is the <strong>course of action
+matrix</strong>: for each phase, what can the defender do to detect,
+deny, disrupt, degrade, deceive or destroy (Hutchins et al., 2011)? An
+intrusion stopped at Delivery costs far less than one stopped at Actions
+on Objectives. The authors also argued that analysing intrusions that
+were stopped early still pays off, because the indicators and behaviours
+from the early phases link one intrusion to the next in the same
+campaign.</p>
+<p>Limitations are well known. The model is centred on malware delivered
+from outside, so it fits insider misuse, credential abuse and cloud-only
+attacks poorly. Most of what happens inside the network after the first
+foothold (discovery, credential theft, lateral movement) is compressed
+into the last phase. And Reconnaissance and Weaponization usually happen
+outside the defender's view.</p>
+<p>Use the Kill Chain for the question <strong>"Where in the intrusion
+could we have stopped it, and with which action?"</strong> It is the
+natural model for a lessons-learned review and for explaining an
+incident to management.</p>
+<h2 id="7-the-diamond-model-of-intrusion-analysis">7. The Diamond Model
+of Intrusion Analysis</h2>
+<p>In 2013 Caltagirone, Pendergast and Betz published <em>The Diamond
+Model of Intrusion Analysis</em>, a model built around a single unit:
+the <strong>event</strong>. Every intrusion event has four core
+features, drawn as the corners of a diamond (Caltagirone et al.,
+2013):</p>
+<pre class="text"><code>                 Adversary
+                /         \
+       Capability ------- Infrastructure
+                \         /
+                  Victim</code></pre>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Feature</th>
+<th>Meaning</th>
+<th>Example from an intrusion</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Adversary</td>
+<td>Who is behind the event (often unknown, or tracked under a cluster
+name)</td>
+<td>"Activity cluster tracked by the SOC as cluster 7"</td>
+</tr>
+<tr class="even">
+<td>Capability</td>
+<td>The tools and techniques used</td>
+<td>A malicious attachment, a credential-dumping tool</td>
+</tr>
+<tr class="odd">
+<td>Infrastructure</td>
+<td>The physical or logical channels used to deliver the capability and
+maintain control</td>
+<td>A lookalike domain, a command-and-control server, a compromised
+email account</td>
+</tr>
+<tr class="even">
+<td>Victim</td>
+<td>The target: a person, an account, a host, an organisation</td>
+<td>An HR officer, her workstation, the bank</td>
+</tr>
+</tbody>
+</table></div>
+<p>The model's strength is <strong>pivoting</strong>. Each edge says
+that two features are related in this event, so a fact about one corner
+leads to the others. If you know an infrastructure address used against
+your bank, you can look for other victims that contacted it
+(infrastructure → victims) and other tools delivered from it
+(infrastructure → capabilities). Threat intelligence teams use it to
+link events into <strong>activity threads</strong> and to group threads
+into campaigns. Each event also carries meta-features, such as its
+timestamp, that help order and compare events.</p>
+<p>Use the Diamond Model for the question <strong>"What is connected to
+what, and where can I pivot next?"</strong> It is the natural model for
+intelligence analysis and for clustering activity before anyone names
+the actor.</p>
+<h2 id="8-choosing-the-model-by-the-question-o12">8. Choosing the model
+by the question (O1.2)</h2>
+<p>None of the three models is "the best". Each answers a different
+analytic question, and mature teams use them together:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Model</th>
+<th>Unit of analysis</th>
+<th>Analytic question it answers</th>
+<th>Typical user and product</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Cyber Kill Chain (2011)</td>
+<td>A whole intrusion as seven sequential phases</td>
+<td>Where could we have broken the chain, and with what course of
+action?</td>
+<td>Incident review, management briefing, control investment</td>
+</tr>
+<tr class="even">
+<td>Diamond Model (2013)</td>
+<td>One event with four related features</td>
+<td>How are adversary, capability, infrastructure and victim connected,
+and where can I pivot?</td>
+<td>Threat intelligence, clustering, campaign tracking</td>
+</tr>
+<tr class="odd">
+<td>MITRE ATT&amp;CK (v19)</td>
+<td>Individual behaviours (techniques) grouped by goal (tactics)</td>
+<td>Exactly how did the adversary operate, and which behaviours can we
+detect or mitigate?</td>
+<td>Detection engineering, threat profiles, coverage and gap analysis,
+red and purple teaming</td>
+</tr>
+</tbody>
+</table></div>
+<p>A practical way to combine them on one incident:</p>
+<ol type="1">
+<li>Map every behaviour to <strong>ATT&amp;CK</strong> (what happened,
+precisely).</li>
+<li>Group the ATT&amp;CK techniques by <strong>Kill Chain</strong> phase
+to see where the intrusion could have been stopped earliest.</li>
+<li>Draw a <strong>Diamond</strong> for the key events (initial access,
+command and control, exfiltration) and pivot on infrastructure and
+capability to look for other victims.</li>
+</ol>
+<p>The models disagree in places, and that is useful. ATT&amp;CK has no
+"Weaponization" (it happens on the adversary's side, partly covered by
+Resource Development), and the Kill Chain has no separate phase for
+credential theft or lateral movement. When a behaviour does not fit a
+Kill Chain phase cleanly, say so rather than forcing it.</p>
+<h2 id="9-building-a-sector-threat-profile-o13">9. Building a sector
+threat profile (O1.3)</h2>
+<p>A <strong>threat profile</strong> is a short, prioritised list of the
+techniques most likely to be used against one organisation or sector,
+with the reason each matters and the current state of defences. It turns
+intelligence into a work plan: what to detect first, what to test, what
+to mitigate.</p>
+<p><strong>Step 1 — Scope.</strong> Name the sector and organisation
+type (for example, "UAE retail bank with internet and mobile banking,
+outsourced ATM support and a cloud analytics tenant"), the assets that
+matter most and the time window of reporting you will use.</p>
+<p><strong>Step 2 — Gather reporting.</strong> Select three to six
+sources relevant to the sector and region: ATT&amp;CK group pages that
+list the sector or region, government advisories, and incident reports
+from organisations like yours. Record each source with its date.</p>
+<p><strong>Step 3 — Map and merge.</strong> Map each source's behaviours
+to ATT&amp;CK, then merge them. A technique that appears in several
+independent sources is more likely to matter than one that appears
+once.</p>
+<p><strong>Step 4 — Prioritise.</strong> Give each technique a score,
+and write down the scoring rule so someone else can reproduce it. A
+simple rule used in this course:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Factor</th>
+<th>Question</th>
+<th>Points</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Prevalence</td>
+<td>In how many of your sources does the technique appear?</td>
+<td>1 per source, up to 3</td>
+</tr>
+<tr class="even">
+<td>Relevance</td>
+<td>Does it apply to your environment (platforms, services,
+suppliers)?</td>
+<td>0 none · 1 partly · 2 fully</td>
+</tr>
+<tr class="odd">
+<td>Impact</td>
+<td>What happens to your critical assets if it succeeds?</td>
+<td>1 low · 2 medium · 3 high</td>
+</tr>
+<tr class="even">
+<td>Detection gap</td>
+<td>Can you detect it today?</td>
+<td>0 yes, tested · 1 partly · 2 no or unknown</td>
+</tr>
+</tbody>
+</table></div>
+<p>The total (0–10) orders the work: a high score means the technique is
+common, relevant, damaging and not yet covered. The rule is a starting
+point; the important thing is that the score is explained.</p>
+<p><strong>Step 5 — Record it in ATT&amp;CK Navigator.</strong>
+ATT&amp;CK Navigator is MITRE's free web application for viewing and
+annotating the ATT&amp;CK matrices, hosted at <a
+href="https://mitre-attack.github.io/attack-navigator/">https://mitre-attack.github.io/attack-navigator/</a>.
+A <strong>layer</strong> is your annotated view of the matrix.
+Navigator's documentation describes the features this course uses
+(MITRE, n.d.-j):</p>
+<ul>
+<li>Select techniques by searching by name, ID or description, or by
+choosing a group or software item, which selects every technique it is
+mapped to.</li>
+<li>Give each technique a <strong>score</strong> (its meaning is yours
+to define) and a <strong>comment</strong> (your evidence and source),
+and colour the layer with a scoring gradient between a low and a high
+value.</li>
+<li>Save the layer as a JSON file ("download single layer as json"),
+export it to Excel, or render it as an SVG image.</li>
+<li>Combine layers with a score expression, for example to compare a
+threat profile layer with a detection-coverage layer.</li>
+</ul>
+<p>The JSON layer file is text: it records the ATT&amp;CK version, the
+domain and each annotated technique's ID, score and comment, which makes
+it easy to review, version-control and paste into a report. Navigator's
+documentation notes that uploaded layer files are not stored on the
+server, and recommends running your own instance when a layer holds
+sensitive content (MITRE, n.d.-j). A real bank's coverage map is
+sensitive: it tells an attacker where you are blind.</p>
+<p><strong>Step 6 — Turn the profile into actions.</strong> For the top
+techniques, record the data source you would need, whether a detection
+exists, and one mitigation. A profile that never changes a detection or
+a control has not done its job. Review it at least when a major
+ATT&amp;CK version is released or a relevant advisory is published.</p>
+<h2 id="case-study">Case study</h2>
+<p><strong>Shamoon and Saudi Aramco (2012, with later waves in 2016 and
+2018).</strong> On 15 August 2012, Saudi Aramco, the Saudi state oil
+company, was hit by malware that the company later said had affected
+about 30,000 workstations. In a statement reported on 27 August 2012,
+Aramco said the workstations had been cleaned and restored, and that its
+primary systems for hydrocarbon exploration and production were
+unaffected because they ran on isolated networks (Fisher, 2012). Aramco
+did not name the malware. Security researchers linked the attack to
+Shamoon (also called Disttrack), wiper malware that a group calling
+itself the "Cutting Sword of Justice" had claimed to use (Fisher, 2012;
+MITRE, n.d.-d).</p>
+<p>Shamoon returned in November 2016. Palo Alto Networks' Unit 42
+analysed new samples used against at least one organisation in Saudi
+Arabia: the malware had three parts (a dropper, a communications
+component and a wiper), carried internal domain names and administrator
+credentials stolen in advance, and was set to begin wiping on 17
+November 2016 at 20:45 local time, the end of the Saudi working week,
+which "had potentially the entire weekend to spread" (Falcone, 2016). A
+third version was reported in December 2018 (MITRE, n.d.-d).</p>
+<p>ATT&amp;CK's Shamoon page lists the behaviours researchers documented
+across the versions. A few of them, mapped to v19 tactics, show how one
+piece of malware spans the matrix:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Behaviour (from the ATT&amp;CK Shamoon page)</th>
+<th>Tactic</th>
+<th>Technique</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Uses hard-coded domain credentials when its own privileges cannot
+reach network shares</td>
+<td>Persistence, Privilege Escalation, Initial Access or Stealth,
+depending on purpose</td>
+<td>T1078.002 Valid Accounts: Domain Accounts</td>
+</tr>
+<tr class="even">
+<td>Scans the local subnet for other systems</td>
+<td>Discovery</td>
+<td>T1018 Remote System Discovery</td>
+</tr>
+<tr class="odd">
+<td>Copies itself to remote machines</td>
+<td>Lateral Movement</td>
+<td>T1570 Lateral Tool Transfer</td>
+</tr>
+<tr class="even">
+<td>Creates a Windows service to run its payload</td>
+<td>Persistence</td>
+<td>T1543.003 Create or Modify System Process: Windows Service</td>
+</tr>
+<tr class="odd">
+<td>Schedules a task to run the malware on targets</td>
+<td>Execution</td>
+<td>T1053.005 Scheduled Task/Job: Scheduled Task</td>
+</tr>
+<tr class="even">
+<td>Activates only after a preset date and time</td>
+<td>Discovery</td>
+<td>T1124 System Time Discovery</td>
+</tr>
+<tr class="odd">
+<td>Overwrites files and disk structures such as the MBR, then
+reboots</td>
+<td>Impact</td>
+<td>T1485 Data Destruction; T1561.002 Disk Structure Wipe; T1529 System
+Shutdown/Reboot</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Lessons for defenders:</strong></p>
+<ol type="1">
+<li><strong>Segmentation limited the damage.</strong> By Aramco's own
+account, the networks that ran production were isolated and unaffected
+(Fisher, 2012). Session 02 returns to this: architecture is a security
+control.</li>
+<li><strong>Destructive attacks are timed for you to be slow.</strong>
+The 2016 trigger was set for the start of the weekend (Falcone, 2016).
+Detection and response plans must work outside office hours.</li>
+<li><strong>The behaviours before the impact are detectable.</strong>
+Credential use against many shares, a new service created on many hosts
+at once and a scheduled detonation all happen before the wipe. A threat
+profile that lists only the Impact techniques misses the chance to
+act.</li>
+<li><strong>Models answer different questions.</strong> The Kill Chain
+shows that by Actions on Objectives it was too late; the Diamond's
+infrastructure and capability corners (stolen credentials, internal
+hostnames embedded in the malware) show the adversary had prior access
+to plan the attack; ATT&amp;CK lists the exact behaviours to
+detect.</li>
+</ol>
+<p><strong>Discussion.</strong> You are building a threat profile for a
+UAE hospital. Would you include destructive techniques such as T1485
+Data Destruction among your top ten? Argue for or against using the
+scoring factors in section 9, and name one technique from earlier in the
+intrusion that you would prioritise to stop a wiper before it runs.</p>
+<h2 id="key-terms">Key terms</h2>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Term</th>
+<th>Definition</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Threat picture</td>
+<td>Which adversaries are likely to attack an organisation, why, and
+how</td>
+</tr>
+<tr class="even">
+<td>Strategic / operational / tactical intelligence</td>
+<td>Intelligence for leadership decisions / for hunting and response
+planning / for blocking and alerting today</td>
+</tr>
+<tr class="odd">
+<td>Indicator of compromise (IOC)</td>
+<td>An artefact such as an IP address, domain or file hash that suggests
+a compromise; easy for an adversary to change</td>
+</tr>
+<tr class="even">
+<td>TTPs</td>
+<td>Tactics, techniques and procedures: how an adversary operates;
+harder to change than IOCs</td>
+</tr>
+<tr class="odd">
+<td>Tactic</td>
+<td>In ATT&amp;CK, the adversary's goal for an action (the "why")</td>
+</tr>
+<tr class="even">
+<td>Technique / sub-technique</td>
+<td>In ATT&amp;CK, how a tactic is achieved / a more specific way of
+doing it</td>
+</tr>
+<tr class="odd">
+<td>Procedure</td>
+<td>One adversary's concrete implementation of a technique</td>
+</tr>
+<tr class="even">
+<td>Stealth / Defense Impairment</td>
+<td>The two v19 tactics that replaced Defense Evasion: blending in /
+interfering with defences</td>
+</tr>
+<tr class="odd">
+<td>Revoked technique</td>
+<td>An ATT&amp;CK object replaced by another; its page redirects to the
+replacement</td>
+</tr>
+<tr class="even">
+<td>Cyber Kill Chain</td>
+<td>Lockheed Martin's seven-phase model of an intrusion, paired with a
+course of action matrix</td>
+</tr>
+<tr class="odd">
+<td>Diamond Model</td>
+<td>A model of each intrusion event as adversary, capability,
+infrastructure and victim, used for pivoting</td>
+</tr>
+<tr class="even">
+<td>Threat profile</td>
+<td>A prioritised list of the techniques most relevant to one
+organisation or sector, with reasons and defensive status</td>
+</tr>
+<tr class="odd">
+<td>ATT&amp;CK Navigator layer</td>
+<td>An annotated view of the ATT&amp;CK matrix (scores, colours,
+comments), saved as a JSON file</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>A threat picture names likely adversaries, their motives and their
+behaviours for one organisation; build it from cited, dated sources and
+separate actors from behaviours.</li>
+<li>Behaviours (TTPs) are harder for an adversary to change than
+indicators, so profiles, detections and controls are organised around
+them.</li>
+<li>ATT&amp;CK v19 Enterprise has fifteen tactics. Defense Evasion was
+split into Stealth (blending in) and Defense Impairment (interfering
+with defences); some techniques were revoked or moved, so check every ID
+on attack.mitre.org.</li>
+<li>Map reports with a method: find the behaviour, research it, decide
+the tactic from its purpose, choose the most specific technique the
+evidence supports, and record the evidence. Avoid leaping to
+conclusions, missed opportunities and miscategorisation.</li>
+<li>The Cyber Kill Chain asks where an intrusion could have been
+stopped; the Diamond Model asks what is connected and where to pivot;
+ATT&amp;CK asks exactly how the adversary operated and what to
+detect.</li>
+<li>A sector threat profile prioritises techniques with an explained
+scoring rule and is recorded as an ATT&amp;CK Navigator layer, then
+turned into detection and mitigation work.</li>
+</ul>
+<h2 id="references">References</h2>
+<p>Caltagirone, S., Pendergast, A., &amp; Betz, C. (2013). <em>The
+diamond model of intrusion analysis</em> (Technical Report ADA586960).
+Center for Cyber Intelligence Analysis and Threat Research. Retrieved
+October 13, 2026, from <a
+href="https://apps.dtic.mil/sti/pdfs/ADA586960.pdf">https://apps.dtic.mil/sti/pdfs/ADA586960.pdf</a></p>
+<p>CISA. (2023, January 17). <em>Best practices for MITRE ATT&amp;CK
+mapping</em>. Cybersecurity and Infrastructure Security Agency.
+Retrieved October 13, 2026, from <a
+href="https://www.cisa.gov/news-events/news/best-practices-mitre-attckr-mapping">https://www.cisa.gov/news-events/news/best-practices-mitre-attckr-mapping</a></p>
+<p>CISA, FBI, NSA, Communications Security Establishment Canada,
+Australian Federal Police, &amp; Australian Signals Directorate's
+Australian Cyber Security Centre. (2024, October 16). <em>Iranian cyber
+actors' brute force and credential access activity compromises critical
+infrastructure organizations</em> (Cybersecurity Advisory AA24-290A).
+Cybersecurity and Infrastructure Security Agency. Retrieved October 13,
+2026, from <a
+href="https://www.cisa.gov/news-events/cybersecurity-advisories/aa24-290a">https://www.cisa.gov/news-events/cybersecurity-advisories/aa24-290a</a></p>
+<p>CompTIA. (n.d.). <em>CompTIA Cybersecurity Analyst (CySA+) V4</em>.
+Retrieved October 13, 2026, from <a
+href="https://www.comptia.org/en-us/certifications/cybersecurity-analyst/v4/">https://www.comptia.org/en-us/certifications/cybersecurity-analyst/v4/</a></p>
+<p>Falcone, R. (2016, November 30). <em>Shamoon 2: Return of the
+Disttrack wiper</em>. Palo Alto Networks Unit 42. Retrieved October 13,
+2026, from <a
+href="https://unit42.paloaltonetworks.com/unit42-shamoon-2-return-disttrack-wiper/">https://unit42.paloaltonetworks.com/unit42-shamoon-2-return-disttrack-wiper/</a></p>
+<p>Fisher, D. (2012, August 27). <em>Saudi Aramco confirms scope of
+malware attack</em>. Threatpost. Retrieved October 13, 2026, from <a
+href="https://threatpost.com/saudi-aramco-confirms-scope-malware-attack-082712">https://threatpost.com/saudi-aramco-confirms-scope-malware-attack-082712</a></p>
+<p>Hutchins, E. M., Cloppert, M. J., &amp; Amin, R. M. (2011).
+<em>Intelligence-driven computer network defense informed by analysis of
+adversary campaigns and intrusion kill chains</em>. Lockheed Martin
+Corporation. Retrieved October 13, 2026, from <a
+href="https://www.lockheedmartin.com/content/dam/lockheed-martin/rms/documents/cyber/LM-White-Paper-Intel-Driven-Defense.pdf">https://www.lockheedmartin.com/content/dam/lockheed-martin/rms/documents/cyber/LM-White-Paper-Intel-Driven-Defense.pdf</a></p>
+<p>MITRE. (2026a, April 28). <em>Updates – April 2026</em> (ATT&amp;CK
+v19 release notes). MITRE ATT&amp;CK. Retrieved October 13, 2026, from
+<a
+href="https://attack.mitre.org/resources/updates/updates-april-2026/">https://attack.mitre.org/resources/updates/updates-april-2026/</a></p>
+<p>MITRE. (2026b). <em>Updates</em> (ATT&amp;CK v19.2). MITRE
+ATT&amp;CK. Retrieved October 13, 2026, from <a
+href="https://attack.mitre.org/resources/updates/">https://attack.mitre.org/resources/updates/</a></p>
+<p>MITRE. (n.d.-a). <em>APT33 (G0064)</em>. MITRE ATT&amp;CK v19.
+Retrieved October 13, 2026, from <a
+href="https://attack.mitre.org/groups/G0064/">https://attack.mitre.org/groups/G0064/</a></p>
+<p>MITRE. (n.d.-b). <em>OilRig (G0049)</em>. MITRE ATT&amp;CK v19.
+Retrieved October 13, 2026, from <a
+href="https://attack.mitre.org/groups/G0049/">https://attack.mitre.org/groups/G0049/</a></p>
+<p>MITRE. (n.d.-c). <em>Enterprise tactics</em>. MITRE ATT&amp;CK v19.
+Retrieved October 13, 2026, from <a
+href="https://attack.mitre.org/tactics/enterprise/">https://attack.mitre.org/tactics/enterprise/</a></p>
+<p>MITRE. (n.d.-d). <em>Shamoon (S0140)</em>. MITRE ATT&amp;CK v19.
+Retrieved October 13, 2026, from <a
+href="https://attack.mitre.org/software/S0140/">https://attack.mitre.org/software/S0140/</a></p>
+<p>MITRE. (n.d.-e). <em>Indicator removal: File deletion
+(T1070.004)</em>. MITRE ATT&amp;CK v19. Retrieved October 13, 2026, from
+<a
+href="https://attack.mitre.org/techniques/T1070/004/">https://attack.mitre.org/techniques/T1070/004/</a></p>
+<p>MITRE. (n.d.-f). <em>Scheduled task/job: Scheduled task
+(T1053.005)</em>. MITRE ATT&amp;CK v19. Retrieved October 13, 2026, from
+<a
+href="https://attack.mitre.org/techniques/T1053/005/">https://attack.mitre.org/techniques/T1053/005/</a></p>
+<p>MITRE. (n.d.-g). <em>Valid accounts (T1078)</em>. MITRE ATT&amp;CK
+v19. Retrieved October 13, 2026, from <a
+href="https://attack.mitre.org/techniques/T1078/">https://attack.mitre.org/techniques/T1078/</a></p>
+<p>MITRE. (n.d.-h). <em>Stealth (TA0005)</em>. MITRE ATT&amp;CK v19.
+Retrieved October 13, 2026, from <a
+href="https://attack.mitre.org/tactics/TA0005/">https://attack.mitre.org/tactics/TA0005/</a></p>
+<p>MITRE. (n.d.-i). <em>Defense impairment (TA0112)</em>. MITRE
+ATT&amp;CK v19. Retrieved October 13, 2026, from <a
+href="https://attack.mitre.org/tactics/TA0112/">https://attack.mitre.org/tactics/TA0112/</a></p>
+<p>MITRE. (n.d.-j). <em>ATT&amp;CK Navigator</em> [Computer software and
+documentation]. GitHub. Retrieved October 13, 2026, from <a
+href="https://github.com/mitre-attack/attack-navigator">https://github.com/mitre-attack/attack-navigator</a></p>
+<nav class="pn" aria-label="Lessons"><a href="start-here.html">← How this course works</a><a href="S01-lab.html">Lab 01 — Sector threat profile in ATT&amp;CK Navigator →</a></nav></main></body></html>

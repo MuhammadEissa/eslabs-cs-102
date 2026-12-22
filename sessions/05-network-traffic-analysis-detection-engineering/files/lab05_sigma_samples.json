@@ -1,0 +1,23 @@
+{
+  "synthetic": true,
+  "description": "Synthetic Lab 05 Sigma test set: Zeek http.log-style events (JSON, Zeek field names) from the fictional Gulf Meridian Bank. Use them to test the Sigma rule you write for the detection requirement in the lab. Internal hosts use RFC 1918 addresses; external addresses and names come from documentation ranges and reserved domains.",
+  "organisation": "Gulf Meridian Bank (fictional)",
+  "logsource": {
+    "product": "zeek",
+    "service": "http"
+  },
+  "samples": [
+    {"sample":"S01","id.orig_h":"10.20.40.105","id.resp_h":"192.0.2.44","id.resp_p":80,"method":"GET","host":"192.0.2.44","uri":"/dl/svc.exe","status_code":200,"resp_mime_types":["application/x-dosexec"]},
+    {"sample":"S02","id.orig_h":"10.20.40.117","id.resp_h":"203.0.113.90","id.resp_p":8080,"method":"GET","host":"203.0.113.90:8080","uri":"/static/notes.txt","status_code":200,"resp_mime_types":["application/x-dosexec"]},
+    {"sample":"S03","id.orig_h":"10.20.40.110","id.resp_h":"203.0.113.12","id.resp_p":80,"method":"GET","host":"software.vendor.example","uri":"/downloads/agent-setup.exe","status_code":200,"resp_mime_types":["application/x-dosexec"]},
+    {"sample":"S04","id.orig_h":"10.20.40.112","id.resp_h":"198.51.100.61","id.resp_p":80,"method":"GET","host":"198.51.100.61","uri":"/","status_code":200,"resp_mime_types":["text/html"]},
+    {"sample":"S05","id.orig_h":"10.20.40.103","id.resp_h":"10.20.10.50","id.resp_p":80,"method":"GET","host":"10.20.10.50","uri":"/packages/reporting-client.exe","status_code":200,"resp_mime_types":["application/x-dosexec"]},
+    {"sample":"S06","id.orig_h":"10.20.40.126","id.resp_h":"198.51.100.62","id.resp_p":80,"method":"GET","host":"198.51.100.62","uri":"/files/archive?id=7","status_code":200,"resp_mime_types":["application/zip"]},
+    {"sample":"S07","id.orig_h":"10.20.40.119","id.resp_h":"192.0.2.71","id.resp_p":80,"method":"GET","host":"192.0.2.71","uri":"/update","status_code":200,"resp_mime_types":["text/plain","application/x-dosexec"]},
+    {"sample":"S08","id.orig_h":"10.20.40.108","id.resp_h":"203.0.113.21","id.resp_p":80,"method":"GET","host":"news.example.com","uri":"/media/player.exe","status_code":404,"resp_mime_types":["text/html"]},
+    {"sample":"S09","id.orig_h":"10.20.40.121","id.resp_h":"192.0.2.80","id.resp_p":80,"method":"GET","host":"192.0.2.80","uri":"/x/run.exe","status_code":404,"resp_mime_types":[]},
+    {"sample":"S10","id.orig_h":"10.20.40.114","id.resp_h":"198.51.100.93","id.resp_p":80,"method":"POST","host":"198.51.100.93","uri":"/submit","status_code":200,"resp_mime_types":["application/x-dosexec"]},
+    {"sample":"S11","id.orig_h":"10.20.40.109","id.resp_h":"198.51.100.23","id.resp_p":80,"method":"GET","host":"198-51-100-23.cdn.example","uri":"/bin/tool.exe","status_code":200,"resp_mime_types":["application/x-dosexec"]},
+    {"sample":"S12","id.orig_h":"10.20.40.127","id.resp_h":"2001:db8::5","id.resp_p":80,"method":"GET","host":"[2001:db8::5]","uri":"/get/setup.exe","status_code":200,"resp_mime_types":["application/x-dosexec"]}
+  ]
+}

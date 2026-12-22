@@ -1,0 +1,740 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lab 04 — Splunk hunts: brute force and suspicious processes | Cybersecurity 102</title><meta name="description" content="Session 04: Security Monitoring &amp; Log Analysis"><link rel="icon" href="../assets/icon.png"><link rel="stylesheet" href="../assets/read.css"></head><body><div class="bar"><div><a href="../index.html">Cybersecurity 102</a><a href="https://github.com/MuhammadEissa/eslabs-cs-102/blob/main/sessions/04-security-monitoring-log-analysis/lab.md">View on GitHub</a></div></div><main><p class="ses">Session 04: Security Monitoring &amp; Log Analysis</p><h1>Lab 04 — Splunk hunts: brute force and suspicious processes</h1><div class="files"><h2>Files for this practice</h2><ul><li><a href="../sessions/04-security-monitoring-log-analysis/files/lab04_events.json" download>Lab 04 evidence pack: Gulf Meridian Bank Windows, Sysmon, DNS and firewall events (synthetic)</a></li><li><a href="../sessions/04-security-monitoring-log-analysis/worksheet.txt" download>Worksheet to fill in</a></li></ul></div><h2 id="objectives">Objectives</h2>
+<p>In three hours you hunt Windows authentication abuse and suspicious
+process execution, correlate host and network evidence into one
+timeline, then triage three alerts. You can work on Splunk with the
+BOTSv3 dataset (the tool route) or on the synthetic evidence pack
+<code>lab04_events.json</code> attached to this lesson (the
+evidence-pack route). Both routes ask the same hunt questions (H1–H6)
+and the same triage exercise (A1–A3), and both are submitted through the
+<strong>Lab 04 deliverable</strong>.</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>ID</th>
+<th>Objective</th>
+<th>Bloom</th>
+<th>Lab parts</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>O4.1</td>
+<td>Write SPL searches that detect brute-force logons and suspicious
+process creation in BOTSv3</td>
+<td>Apply</td>
+<td>Steps 3–6, H1–H4</td>
+</tr>
+<tr class="even">
+<td>O4.2</td>
+<td>Correlate Windows Security, Sysmon and firewall events to
+reconstruct an attacker's actions</td>
+<td>Analyse</td>
+<td>Step 7, H5–H6</td>
+</tr>
+<tr class="odd">
+<td>O4.3</td>
+<td>Triage SIEM alerts as true or false positive with a written
+justification</td>
+<td>Evaluate</td>
+<td>Alert triage, A1–A3</td>
+</tr>
+</tbody>
+</table></div>
+<p>The network side of O4.2 comes from three places: DNS records (Splunk
+Stream), Sysmon network connections and firewall logs. BOTSv3 includes
+Cisco ASA firewall events (sourcetype <code>cisco:asa</code>), and the
+evidence pack includes ASA-style firewall records, so Step 7 ends with a
+firewall pivot. The method is the same for all three: join on host,
+address and time.</p>
+<p>Mapping: NICE Work Role PD-WRL-001 Defensive Cybersecurity · CySA+
+CS0-004 Domain 1.0 Security Operations · NIST CSF 2.0 DE.CM (Continuous
+Monitoring) and DE.AE (Adverse Event Analysis) · MITRE ATT&amp;CK v19
+T1110 Brute Force and T1059.001 Command and Scripting Interpreter:
+PowerShell. The concepts behind every step are in the Session 04
+notes.</p>
+<h2 id="safety">Safety</h2>
+<blockquote>
+<p><strong>Scope and authorisation</strong></p>
+<ul>
+<li>Work only on your own isolated lab VM (Splunk with BOTSv3) or on the
+evidence pack on your own computer. Do not run these searches against an
+employer's SIEM or any real organisation's logs without written
+authorisation.</li>
+<li>BOTSv3 is a public, synthetic training dataset; the evidence pack is
+synthetic too. Its internal hosts use private (RFC 1918) addresses and
+its external addresses and domains come from ranges and names reserved
+for documentation. Do <strong>not</strong> look up, resolve, scan or
+browse to any address or domain you find in either dataset.</li>
+<li>Decode base64 on your own machine: a local command, PowerShell's
+decoding methods, or a downloaded copy of CyberChef. Do not paste
+command lines into online decoders or sandboxes, and <strong>never run a
+decoded command</strong>.</li>
+<li><code>lab04_events.json</code> holds an inert synthetic encoded
+PowerShell command (it points to a reserved <code>.example</code> name
+that does not exist). Some antivirus products flag or quarantine the
+file anyway. If yours does, restore it from quarantine as a known
+training file, or work on the copy inside an isolated lab VM; do not
+turn your antivirus off.</li>
+<li>UAE Federal Decree-Law No. 34 of 2021 on Combatting Rumours and
+Cybercrimes criminalises unauthorised access to information systems.
+Your lab VM and the provided files are your only authorised scope in
+this course.</li>
+</ul>
+</blockquote>
+<h2 id="tool-procedure">Tool procedure</h2>
+<p><strong>Time:</strong> 180 minutes (Steps 1–7 with the hunt
+questions: 135 minutes; alert triage: 45 minutes). If you have no Splunk
+with BOTSv3, go straight to the next section.</p>
+<h3 id="environment">Environment</h3>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Platform</td>
+<td>Splunk Enterprise with BOTSv3 pre-indexed (your instructor confirms
+the Splunk version before class; newer versions can change field
+extractions)</td>
+</tr>
+<tr class="even">
+<td>Index</td>
+<td><code>botsv3</code></td>
+</tr>
+<tr class="odd">
+<td>Time range</td>
+<td>All time: add <code>earliest=0</code> to every search (the dataset
+is historical)</td>
+</tr>
+<tr class="even">
+<td>Sourcetypes used</td>
+<td><code>wineventlog</code> (Windows Security),
+<code>xmlwineventlog:microsoft-windows-sysmon/operational</code>
+(Sysmon), <code>stream:http</code>, <code>stream:dns</code></td>
+</tr>
+<tr class="odd">
+<td>Add-ons required</td>
+<td>Splunk Add-on for Microsoft Windows 4.8.4 · Microsoft Sysmon Add-on
+8.0.0 · Splunk Stream Add-on 7.1.2 · CIM 4.11.0 (the versions BOTSv3 was
+built with)</td>
+</tr>
+<tr class="even">
+<td>Optional, for the firewall pivot in Step 7</td>
+<td>Splunk Add-on for Cisco ASA 3.3.0 (the version listed for
+BOTSv3)</td>
+</tr>
+<tr class="odd">
+<td>Licence</td>
+<td>Pre-indexed data does not count against licence volume</td>
+</tr>
+</tbody>
+</table></div>
+<p>Setup (instructor, before the session): download BOTSv3 from GitHub,
+verify the MD5, extract it to <code>$SPLUNK_HOME/etc/apps</code>,
+install the add-ons above, restart Splunk, then run the smoke test in
+Step 1.</p>
+<p>Each step gives the search and the <strong>shape</strong> of a
+correct result. Record your actual values in the worksheet: they are
+graded against your own pasted output. Field names come from the Windows
+and Sysmon add-ons and can differ by add-on version; Step 2 checks them,
+and if a name differs on your build, use the name your Step 2 discovery
+shows.</p>
+<h3 id="step-1--smoke-test-what-data-is-there-10-min">Step 1 — Smoke
+test: what data is there? (≈10 min)</h3>
+<pre class="spl"><code>index=botsv3 earliest=0
+| stats count BY sourcetype
+| sort - count</code></pre>
+<p>Expected: a table with one row per sourcetype in the form
+<code>&lt;sourcetype&gt; &lt;count&gt;</code>, largest first, which
+includes <code>wineventlog</code>,
+<code>xmlwineventlog:microsoft-windows-sysmon/operational</code>,
+<code>stream:dns</code> and <code>stream:http</code>. If any of the four
+is missing, stop and check the add-on install.</p>
+<h3 id="step-2--field-discovery-15-min">Step 2 — Field discovery (≈15
+min)</h3>
+<pre class="spl"><code>index=botsv3 earliest=0 sourcetype=wineventlog
+| stats count BY EventCode
+| sort - count
+| head 20</code></pre>
+<pre class="spl"><code>index=botsv3 earliest=0 sourcetype=&quot;xmlwineventlog:microsoft-windows-sysmon/operational&quot;
+| fieldsummary
+| search field IN (EventCode, Image, ParentImage, CommandLine, User, DestinationIp, DestinationPort)
+| table field count distinct_count</code></pre>
+<p>Expected: the top 20 Windows Security EventCodes as
+<code>&lt;EventCode&gt; &lt;count&gt;</code> rows; note whether 4624 and
+4625 are present. Then one row per Sysmon field as
+<code>&lt;field&gt; &lt;count&gt; &lt;distinct_count&gt;</code>. All
+seven Sysmon fields should show a non-zero count; a missing field means
+its name differs on this build.</p>
+<h3 id="step-3--failed-logons-by-source-t1110-20-min">Step 3 — Failed
+logons by source (T1110) (≈20 min)</h3>
+<pre class="spl"><code>index=botsv3 earliest=0 sourcetype=wineventlog EventCode=4625
+| eval target_user=mvindex(Account_Name, -1)
+| stats count AS failures dc(target_user) AS users_tried values(target_user) AS users BY Source_Network_Address host
+| where failures &gt;= 5
+| sort - failures</code></pre>
+<p>Expected: one row per source address and host in the form
+<code>&lt;Source_Network_Address&gt; &lt;host&gt; &lt;failures&gt; &lt;users_tried&gt; &lt;users&gt;</code>,
+with failures ≥ 5. Many users from one source suggests password
+spraying; many failures on one user suggests brute force.
+<code>mvindex(..., -1)</code> is used because 4625 events carry two
+Account_Name values (subject, then target).</p>
+<p>If Step 2 showed few or no 4625 events, run the Linux SSH
+variant:</p>
+<pre class="spl"><code>index=botsv3 earliest=0 sourcetype=linux_secure &quot;Failed password&quot;
+| rex &quot;Failed password for (invalid user )?(?&lt;user&gt;\S+) from (?&lt;src_ip&gt;\d{1,3}(?:\.\d{1,3}){3})&quot;
+| stats count AS failures dc(user) AS users_tried BY src_ip host
+| sort - failures</code></pre>
+<h3 id="step-4--failures-followed-by-a-success-20-min">Step 4 — Failures
+followed by a success (≈20 min)</h3>
+<pre class="spl"><code>index=botsv3 earliest=0 sourcetype=wineventlog (EventCode=4625 OR EventCode=4624)
+| eval target_user=mvindex(Account_Name, -1), outcome=if(EventCode=4624, &quot;success&quot;, &quot;failure&quot;)
+| stats count(eval(outcome=&quot;failure&quot;)) AS failures count(eval(outcome=&quot;success&quot;)) AS successes min(_time) AS first_seen max(_time) AS last_seen BY target_user host
+| where failures &gt;= 5 AND successes &gt; 0
+| convert ctime(first_seen) ctime(last_seen)</code></pre>
+<p>Expected: zero or more rows in the form
+<code>&lt;target_user&gt; &lt;host&gt; &lt;failures&gt; &lt;successes&gt; &lt;first_seen&gt; &lt;last_seen&gt;</code>.
+These are accounts that failed repeatedly and also logged on, the
+highest-priority brute-force outcome. The search counts every success
+for the account on that host, not only successes after the failures, so
+check the order of events before you call it a compromise. An empty
+result is a valid finding and must be recorded as such.</p>
+<h3 id="step-5--rare-parent--child-processes-20-min">Step 5 — Rare
+parent → child processes (≈20 min)</h3>
+<pre class="spl"><code>index=botsv3 earliest=0 sourcetype=&quot;xmlwineventlog:microsoft-windows-sysmon/operational&quot; EventCode=1
+| stats count BY ParentImage Image
+| sort count
+| head 20</code></pre>
+<p>Expected: the 20 least common pairs, as
+<code>&lt;ParentImage&gt; &lt;Image&gt; &lt;count&gt;</code> rows,
+rarest first. Flag Office apps or browsers spawning <code>cmd.exe</code>
+or <code>powershell.exe</code>, and any binary running from a
+user-writable path. Rare is a reason to look, not a verdict: an updater
+that runs twice a month is rare too.</p>
+<h3 id="step-6--encoded-powershell-t1059001-20-min">Step 6 — Encoded
+PowerShell (T1059.001) (≈20 min)</h3>
+<pre class="spl"><code>index=botsv3 earliest=0 sourcetype=&quot;xmlwineventlog:microsoft-windows-sysmon/operational&quot; EventCode=1 Image=&quot;*\\powershell.exe&quot; (CommandLine=&quot;*-enc*&quot; OR CommandLine=&quot;*-EncodedCommand*&quot;)
+| table _time host User ParentImage CommandLine
+| sort _time</code></pre>
+<p>Expected: zero or more rows in the form
+<code>&lt;_time&gt; &lt;host&gt; &lt;User&gt; &lt;ParentImage&gt; &lt;CommandLine&gt;</code>.
+Check each row: the wildcard <code>*-enc*</code> also matches any longer
+parameter that starts with those letters, so confirm that the command
+line really carries an encoded command (a parameter followed by a long
+base64 string) before you decode it. Decode offline, for example
+CyberChef "From Base64" then "Decode text" with UTF-16LE, or in
+PowerShell:</p>
+<pre class="powershell"><code>[System.Text.Encoding]::Unicode.GetString([System.Convert]::FromBase64String(&#39;&lt;base64 string&gt;&#39;))</code></pre>
+<p><code>Unicode</code> in .NET means UTF-16LE, the encoding PowerShell
+requires for <code>-EncodedCommand</code>. Record what each decoded
+command does; do not run it.</p>
+<h3 id="step-7--correlate-into-one-host-timeline-30-min">Step 7 —
+Correlate into one host timeline (≈30 min)</h3>
+<p>Pick the host from Step 4 or Step 6 and replace
+<code>&lt;HOST&gt;</code>.</p>
+<pre class="spl"><code>index=botsv3 earliest=0 host=&quot;&lt;HOST&gt;&quot; (sourcetype=wineventlog OR sourcetype=&quot;xmlwineventlog:microsoft-windows-sysmon/operational&quot;)
+| eval activity=case(EventCode=4624, &quot;logon success&quot;, EventCode=4625, &quot;logon failure&quot;, like(sourcetype, &quot;xmlwineventlog%&quot;) AND EventCode=1, &quot;process: &quot;.Image, like(sourcetype, &quot;xmlwineventlog%&quot;) AND EventCode=3, &quot;connection: &quot;.DestinationIp.&quot;:&quot;.DestinationPort, true(), &quot;EventCode &quot;.EventCode)
+| table _time sourcetype EventCode activity
+| sort _time</code></pre>
+<pre class="spl"><code>index=botsv3 earliest=0 host=&quot;&lt;HOST&gt;&quot; (sourcetype=wineventlog OR sourcetype=&quot;xmlwineventlog:microsoft-windows-sysmon/operational&quot;)
+| timechart span=1h count BY sourcetype</code></pre>
+<p>Expected: an ordered timeline as
+<code>&lt;_time&gt; &lt;sourcetype&gt; &lt;EventCode&gt; &lt;activity&gt;</code>
+rows, plus an hourly chart (describe it in words) that shows the burst.
+Then pivot to network evidence with the host IP from Sysmon EventCode
+3:</p>
+<pre class="spl"><code>index=botsv3 earliest=0 sourcetype=stream:dns src_ip=&quot;&lt;HOST_IP&gt;&quot;
+| stats count BY query
+| sort - count</code></pre>
+<p>Expected: one row per DNS name the host asked for, as
+<code>&lt;query&gt; &lt;count&gt;</code>, most frequent first. The rare
+names at the bottom are usually more interesting than the common ones at
+the top. On some builds the field appears as <code>query{}</code>
+instead of <code>query</code>; use the name your field discovery
+shows.</p>
+<p>Finally, check what the firewall saw for the same address (added for
+CS102; optional if your instructor's dry run found no
+<code>cisco:asa</code> events for these hosts):</p>
+<pre class="spl"><code>index=botsv3 earliest=0 sourcetype=cisco:asa &quot;&lt;HOST_IP&gt;&quot;
+| table _time action src_ip src_port dest_ip dest_port
+| sort _time</code></pre>
+<p>Expected: zero or more rows in the form
+<code>&lt;_time&gt; &lt;action&gt; &lt;src_ip&gt; &lt;src_port&gt; &lt;dest_ip&gt; &lt;dest_port&gt;</code>.
+Field names come from the Cisco ASA add-on; if a column is empty, read
+the address and port from <code>_raw</code>. An empty result is a
+finding too: it means this host's traffic did not cross that firewall,
+and you record it as such.</p>
+<p><strong>Correlation tip.</strong> Logon events are written on the
+host that was logged on <em>to</em>. If the attacking machine is a
+workstation, its failed logons appear on the target server with the
+workstation's address in <code>Source_Network_Address</code>. Join the
+two sides on that address and on time, not on <code>host</code>.</p>
+<h3 id="hunt-questions-graded">Hunt questions (graded)</h3>
+<p>Answer each question with the value <strong>and</strong> the SPL that
+produced it. A correct value without its query earns half the points for
+that question.</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>ID</th>
+<th>Question</th>
+<th>Builds on</th>
+<th>Objective</th>
+<th>Points</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>H1</td>
+<td>How many distinct sourcetypes does <code>botsv3</code> contain, and
+which has the most events?</td>
+<td>Step 1</td>
+<td>O4.1</td>
+<td>5</td>
+</tr>
+<tr class="even">
+<td>H2</td>
+<td>Which source address generated the most failed logons, and how many
+distinct accounts did it try? Is this brute force or password spraying?
+Justify in one sentence.</td>
+<td>Step 3</td>
+<td>O4.1</td>
+<td>11</td>
+</tr>
+<tr class="odd">
+<td>H3</td>
+<td>Name every account with ≥ 5 failures followed by a success, the host
+involved, and the first-seen time. For each, give the successful logon
+that came after the failures and its source address. If there are none,
+say so and show the query.</td>
+<td>Step 4</td>
+<td>O4.1</td>
+<td>10</td>
+</tr>
+<tr class="even">
+<td>H4</td>
+<td>Which rare parent → child process pair in Step 5 is most suspicious,
+and why?</td>
+<td>Step 5</td>
+<td>O4.1</td>
+<td>10</td>
+</tr>
+<tr class="odd">
+<td>H5</td>
+<td>For any encoded PowerShell found, give the host, user, parent
+process and decoded intent of the command.</td>
+<td>Step 6</td>
+<td>O4.2</td>
+<td>16</td>
+</tr>
+<tr class="even">
+<td>H6</td>
+<td>Write a 5-line timeline (time · source · event · ATT&amp;CK
+technique) of the host you investigated, including one network indicator
+from DNS.</td>
+<td>Step 7</td>
+<td>O4.2</td>
+<td>16</td>
+</tr>
+</tbody>
+</table></div>
+<p>Mini-challenge (ungraded): rewrite H2's query with
+<code>timechart</code> to show failures per hour.</p>
+<h3 id="alert-triage-o43-45-min">Alert triage (O4.3, ≈45 min)</h3>
+<p>You receive three alert cards. Classify each as <strong>True
+positive</strong> (the rule matched, and the activity is malicious or
+unauthorised), <strong>Benign true positive</strong> (the rule matched
+real activity that is authorised or harmless) or <strong>False
+positive</strong> (the rule fired, but the activity is not what the rule
+is meant to detect). Justify each call with at least two pieces of
+evidence and a recommended next action.</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Alert</th>
+<th>Detection logic (fires on)</th>
+<th>Card filled from</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>A1 — Multiple failed logons</td>
+<td>≥ 5 × EventCode 4625 for one account within 1 h</td>
+<td>Step 3 / 4 top result</td>
+</tr>
+<tr class="even">
+<td>A2 — Encoded PowerShell</td>
+<td>Sysmon EventCode 1, <code>powershell.exe</code> with
+<code>-enc</code></td>
+<td>Step 6 result, or a benign admin script if none</td>
+</tr>
+<tr class="odd">
+<td>A3 — Rare process pair</td>
+<td>Parent/child pair seen &lt; 3 times</td>
+<td>Step 5 result chosen to be benign (e.g. a software updater)</td>
+</tr>
+</tbody>
+</table></div>
+<p>On the tool route your instructor gives you the card values (host,
+account or process, time) from their own BOTSv3 run. Evidence-pack cards
+are in the next section.</p>
+<p><strong>Triage write-up template (one per alert):</strong></p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Field</th>
+<th>Your entry</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Classification</td>
+<td>True positive / Benign true positive / False positive</td>
+</tr>
+<tr class="even">
+<td>Evidence 1 (query + result)</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>Evidence 2 (query + result)</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>Scope (hosts, users, time window)</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>ATT&amp;CK technique (v19)</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>Severity and escalation decision</td>
+<td>Escalate to Tier 2 / close / tune rule</td>
+</tr>
+<tr class="odd">
+<td>Recommended next action</td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="troubleshooting">Troubleshooting</h3>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Symptom</th>
+<th>Likely cause</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Searches return 0 events</td>
+<td>Time picker defaults to last 24 h</td>
+<td>Add <code>earliest=0</code> or set All time</td>
+</tr>
+<tr class="even">
+<td><code>index=botsv3</code> unknown</td>
+<td>App not extracted to <code>$SPLUNK_HOME/etc/apps</code>, or Splunk
+not restarted</td>
+<td>Re-extract, restart Splunk</td>
+</tr>
+<tr class="odd">
+<td><code>EventCode</code>, <code>Image</code> or
+<code>CommandLine</code> empty</td>
+<td>Windows or Sysmon add-on missing or a different version</td>
+<td>Install the add-on versions in the environment table; re-run Step
+2</td>
+</tr>
+<tr class="even">
+<td><code>Account_Name</code> shows two values</td>
+<td>Expected for 4624/4625: subject + target</td>
+<td>Use <code>mvindex(Account_Name, -1)</code></td>
+</tr>
+<tr class="odd">
+<td>Step 3 empty</td>
+<td>Few Windows 4625 events in the dataset</td>
+<td>Use the <code>linux_secure</code> SSH variant</td>
+</tr>
+<tr class="even">
+<td>Backslashes break the <code>Image</code> filter</td>
+<td>Escaping in the search bar</td>
+<td>Use <code>Image="*\\powershell.exe"</code> or
+<code>Image="*powershell.exe"</code></td>
+</tr>
+<tr class="odd">
+<td><code>stream:dns</code> <code>query</code> field empty</td>
+<td>Field extracted as <code>query{}</code> on this build</td>
+<td>Replace <code>query</code> with <code>query{}</code></td>
+</tr>
+<tr class="even">
+<td>Slow searches</td>
+<td>All-time searches over the full index</td>
+<td>Narrow by sourcetype and host first; use the <code>tstats</code>
+command for counts</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="no-tools-use-the-evidence-pack">No tools? Use the evidence
+pack</h2>
+<p>The evidence pack <code>lab04_events.json</code> (attached to this
+lesson) is one synthetic day, in UTC, of BOTSv3-style events from the
+fictional Gulf Meridian Bank: Windows Security
+(<code>wineventlog</code>: 4624, 4625, 4688), Sysmon (EventCode 1
+process creation and 3 network connection) and Splunk Stream DNS
+(<code>stream:dns</code>), plus firewall records. It holds more than
+2,000 events in a JSON object: <code>synthetic</code>,
+<code>description</code>, <code>organisation</code>,
+<code>timezone</code> and an <code>events</code> array with one event
+per line. Field names match the Lab 4 SPL, and <code>Account_Name</code>
+in logon events holds two values, subject then target, as the Splunk
+Windows add-on extracts them. The pack also holds Cisco ASA-style
+firewall records (<code>cisco:asa</code>) from the bank's firewall
+<code>GMB-FW-01</code>, which sits at the internet edge and between the
+user and server networks; they use the field names <code>action</code>,
+<code>src_interface</code>, <code>src_ip</code>, <code>src_port</code>,
+<code>dest_interface</code>, <code>dest_ip</code> and
+<code>dest_port</code>.</p>
+<p>Use <strong>jq</strong> (free, for Windows, macOS and Linux, from <a
+href="https://jqlang.org">https://jqlang.org</a>), a spreadsheet, or
+your own Splunk. The commands below were written for jq 1.7 in a Bash or
+zsh shell; in Windows PowerShell, put the filter in a file and run
+<code>jq -r -f filter.jq lab04_events.json</code> to avoid quoting
+problems. Every pack step mirrors the tool step with the same number,
+and you answer H1–H6 from the pack instead of BOTSv3 (for H1, count the
+pack's sourcetypes). Paste the command and its output for each
+answer.</p>
+<p><strong>P0. Check the file.</strong></p>
+<pre class="bash"><code>jq &#39;.synthetic, (.events | length)&#39; lab04_events.json</code></pre>
+<p>Expected: two lines, <code>true</code> and
+<code>&lt;event count&gt;</code>.</p>
+<p><strong>P1 (Step 1). Events per sourcetype.</strong></p>
+<pre class="bash"><code>jq -r &#39;.events | group_by(.sourcetype) | map([length, .[0].sourcetype])
+  | sort_by(-.[0]) | .[] | map(tostring) | join(&quot;\t&quot;)&#39; lab04_events.json</code></pre>
+<p>Expected: <code>&lt;count&gt; &lt;sourcetype&gt;</code> rows, largest
+first. The pack has no <code>stream:http</code>.</p>
+<p><strong>P2 (Step 2). EventCodes and Sysmon fields.</strong></p>
+<pre class="bash"><code>jq -r &#39;[.events[] | select(.sourcetype == &quot;wineventlog&quot;) | .EventCode] | group_by(.)
+  | map([length, .[0]]) | sort_by(-.[0]) | .[] | map(tostring) | join(&quot;\t&quot;)&#39; lab04_events.json
+jq -r &#39;[.events[] | select(.sourcetype == &quot;xmlwineventlog:microsoft-windows-sysmon/operational&quot;) | keys[]]
+  | group_by(.) | map([.[0], length]) | .[] | map(tostring) | join(&quot;\t&quot;)&#39; lab04_events.json</code></pre>
+<p>Expected: <code>&lt;count&gt; &lt;EventCode&gt;</code> rows, then
+<code>&lt;field&gt; &lt;count&gt;</code> rows for every Sysmon field.
+Network fields such as <code>DestinationIp</code> exist only on
+EventCode 3 events, so their counts are lower.</p>
+<p><strong>P3 (Step 3). Failed logons by source and host.</strong></p>
+<pre class="bash"><code>jq -r &#39;[.events[] | select(.sourcetype == &quot;wineventlog&quot; and .EventCode == 4625)]
+  | group_by([.Source_Network_Address, .host])
+  | map({src: .[0].Source_Network_Address, host: .[0].host, failures: length,
+         users: ([.[].Account_Name[-1]] | unique)})
+  | map(select(.failures &gt;= 5)) | sort_by(-.failures) | .[]
+  | [.failures, .src, .host, (.users | length), (.users | join(&quot;,&quot;))]
+  | map(tostring) | join(&quot;\t&quot;)&#39; lab04_events.json</code></pre>
+<p>Expected:
+<code>&lt;failures&gt; &lt;source address&gt; &lt;host&gt; &lt;users_tried&gt; &lt;users&gt;</code>
+rows, highest first. <code>.Account_Name[-1]</code> is jq's version of
+<code>mvindex(Account_Name, -1)</code>. Then find the attack window for
+each source and account:</p>
+<pre class="bash"><code>jq -r &#39;[.events[] | select(.sourcetype == &quot;wineventlog&quot; and .EventCode == 4625)]
+  | group_by([.Source_Network_Address, .Account_Name[-1]]) | map(select(length &gt;= 5))
+  | sort_by(-length) | .[]
+  | [length, .[0].Source_Network_Address, .[0].Account_Name[-1], (map(._time) | min), (map(._time) | max)]
+  | map(tostring) | join(&quot;\t&quot;)&#39; lab04_events.json</code></pre>
+<p>Expected:
+<code>&lt;failures&gt; &lt;source address&gt; &lt;account&gt; &lt;first failure&gt; &lt;last failure&gt;</code>
+rows. Divide the failures by the length of the window: dozens of
+attempts in a few minutes is a tool, not a person.</p>
+<p><strong>P4 (Step 4). Failures followed by a success.</strong></p>
+<pre class="bash"><code>jq -r &#39;[.events[] | select(.sourcetype == &quot;wineventlog&quot; and (.EventCode == 4624 or .EventCode == 4625))]
+  | group_by([.Account_Name[-1], .host])
+  | map({user: .[0].Account_Name[-1], host: .[0].host,
+         failures: (map(select(.EventCode == 4625)) | length),
+         successes: (map(select(.EventCode == 4624)) | length),
+         first_seen: (map(._time) | min), last_seen: (map(._time) | max)})
+  | map(select(.failures &gt;= 5 and .successes &gt; 0)) | .[]
+  | [.user, .host, .failures, .successes, .first_seen, .last_seen]
+  | map(tostring) | join(&quot;\t&quot;)&#39; lab04_events.json</code></pre>
+<p>Expected:
+<code>&lt;account&gt; &lt;host&gt; &lt;failures&gt; &lt;successes&gt; &lt;first_seen&gt; &lt;last_seen&gt;</code>
+rows. As in Splunk, <code>successes</code> counts every success, so list
+the successful logons for each account (replace
+<code>&lt;account&gt;</code>) and check which came
+<strong>after</strong> the failures and from which address:</p>
+<pre class="bash"><code>jq -r --arg u &quot;&lt;account&gt;&quot; &#39;.events[] | select(.sourcetype == &quot;wineventlog&quot; and .EventCode == 4624
+  and .Account_Name[-1] == $u) | [._time, .host, .Source_Network_Address, .Logon_Type]
+  | map(tostring) | join(&quot;\t&quot;)&#39; lab04_events.json</code></pre>
+<p>Expected:
+<code>&lt;_time&gt; &lt;host&gt; &lt;source address&gt; &lt;logon type&gt;</code>
+rows in time order.</p>
+<p><strong>P5 (Step 5). Rare parent → child pairs.</strong></p>
+<pre class="bash"><code>jq -r &#39;[.events[] | select(.sourcetype == &quot;xmlwineventlog:microsoft-windows-sysmon/operational&quot; and .EventCode == 1)]
+  | group_by([.ParentImage, .Image]) | map([length, .[0].ParentImage, .[0].Image])
+  | sort_by(.[0]) | .[:20][] | map(tostring) | join(&quot;\t&quot;)&#39; lab04_events.json</code></pre>
+<p>Expected: up to 20
+<code>&lt;count&gt; &lt;ParentImage&gt; &lt;Image&gt;</code> rows,
+rarest first.</p>
+<p><strong>P6 (Step 6). Encoded PowerShell.</strong></p>
+<pre class="bash"><code>jq -r &#39;.events[] | select(.sourcetype == &quot;xmlwineventlog:microsoft-windows-sysmon/operational&quot; and .EventCode == 1)
+  | select((.Image | endswith(&quot;\\powershell.exe&quot;)) and (.CommandLine | test(&quot;-enc|-EncodedCommand&quot;; &quot;i&quot;)))
+  | [._time, .host, .User, .ParentImage, .CommandLine] | join(&quot;\t&quot;)&#39; lab04_events.json</code></pre>
+<p>Expected:
+<code>&lt;_time&gt; &lt;host&gt; &lt;User&gt; &lt;ParentImage&gt; &lt;CommandLine&gt;</code>
+rows. Decide for each row whether it really carries an encoded command,
+then decode the base64 string on macOS or Linux (or use the PowerShell
+line in Step 6):</p>
+<pre class="bash"><code>echo &#39;&lt;base64 string&gt;&#39; | base64 -d | iconv -f UTF-16LE -t UTF-8; echo</code></pre>
+<p>Expected: the decoded PowerShell command as plain text. Read it; do
+not run it.</p>
+<p><strong>P7 (Step 7). Host timeline, network pivot and DNS.</strong>
+Replace <code>&lt;HOST&gt;</code> with the host from P4 or P6.</p>
+<pre class="bash"><code>jq -r --arg h &quot;&lt;HOST&gt;&quot; &#39;.events[] | select(.host == $h and (.sourcetype == &quot;wineventlog&quot;
+    or .sourcetype == &quot;xmlwineventlog:microsoft-windows-sysmon/operational&quot;))
+  | [._time, .sourcetype, .EventCode,
+     (if .EventCode == 4624 then &quot;logon success&quot; elif .EventCode == 4625 then &quot;logon failure&quot;
+      elif .EventCode == 1 then &quot;process: \(.Image)&quot;
+      elif .EventCode == 3 then &quot;connection: \(.DestinationIp):\(.DestinationPort)&quot;
+      else &quot;EventCode \(.EventCode)&quot; end)] | map(tostring) | join(&quot;\t&quot;)&#39; lab04_events.json
+jq -r --arg h &quot;&lt;HOST&gt;&quot; &#39;.events[] | select(.host == $h) | ._time[0:13]&#39; lab04_events.json | sort | uniq -c</code></pre>
+<p>Expected:
+<code>&lt;_time&gt; &lt;sourcetype&gt; &lt;EventCode&gt; &lt;activity&gt;</code>
+rows in time order, then
+<code>&lt;count&gt; &lt;date&gt;T&lt;hour&gt;</code> rows (the hourly
+profile; describe the burst in words). Take the host's address from the
+<code>SourceIp</code> of its Sysmon EventCode 3 events, replace
+<code>&lt;HOST_IP&gt;</code>, and follow that address everywhere it
+appears: as a logon source on other hosts, as a Sysmon source, and as a
+DNS client.</p>
+<pre class="bash"><code>jq -r --arg ip &quot;&lt;HOST_IP&gt;&quot; &#39;.events[] | select(.Source_Network_Address == $ip or .SourceIp == $ip or .src_ip == $ip)
+  | [._time, .sourcetype, .host, (.EventCode // .action // &quot;&quot;), (.Account_Name[-1]? // .query // .DestinationIp // &quot;\(.dest_ip):\(.dest_port)&quot;)]
+  | map(tostring) | join(&quot;\t&quot;)&#39; lab04_events.json
+jq -r --arg ip &quot;&lt;HOST_IP&gt;&quot; &#39;[.events[] | select(.sourcetype == &quot;stream:dns&quot; and .src_ip == $ip) | .query]
+  | group_by(.) | map([length, .[0]]) | sort_by(-.[0]) | .[] | map(tostring) | join(&quot;\t&quot;)&#39; lab04_events.json</code></pre>
+<p>Expected:
+<code>&lt;_time&gt; &lt;sourcetype&gt; &lt;host&gt; &lt;EventCode or firewall action&gt; &lt;account, DNS name or destination&gt;</code>
+rows, then <code>&lt;count&gt; &lt;query&gt;</code> rows. For a DNS name
+to count as an indicator, check how many other hosts asked for it.</p>
+<p>Then list what the firewall recorded for the address, and summarise
+it by destination:</p>
+<pre class="bash"><code>jq -r --arg ip &quot;&lt;HOST_IP&gt;&quot; &#39;.events[] | select(.sourcetype == &quot;cisco:asa&quot; and (.src_ip == $ip or .dest_ip == $ip))
+  | [._time, .action, .src_interface, &quot;\(.src_ip):\(.src_port)&quot;, .dest_interface, &quot;\(.dest_ip):\(.dest_port)&quot;]
+  | map(tostring) | join(&quot;\t&quot;)&#39; lab04_events.json
+jq -r --arg ip &quot;&lt;HOST_IP&gt;&quot; &#39;[.events[] | select(.sourcetype == &quot;cisco:asa&quot; and .src_ip == $ip)]
+  | group_by([.dest_ip, .dest_port, .action]) | map([length, .[0].action, .[0].dest_ip, .[0].dest_port, (map(._time) | min), (map(._time) | max)])
+  | sort_by(.[4]) | .[] | map(tostring) | join(&quot;\t&quot;)&#39; lab04_events.json</code></pre>
+<p>Expected:
+<code>&lt;_time&gt; &lt;action&gt; &lt;src_interface&gt; &lt;src_ip&gt;:&lt;src_port&gt; &lt;dest_interface&gt; &lt;dest_ip&gt;:&lt;dest_port&gt;</code>
+rows, then
+<code>&lt;count&gt; &lt;action&gt; &lt;dest_ip&gt; &lt;dest_port&gt; &lt;first&gt; &lt;last&gt;</code>
+rows in time order. Compare them with the host's Sysmon EventCode 3
+events and with the failed logons on the server: which firewall records
+describe the same connections, and what does the firewall add?</p>
+<p><strong>Spreadsheet instead of jq.</strong> Convert the pack to CSV
+once, then use filters and pivot tables (rows: parent and image; values:
+count) to repeat P1–P7. Excel can also open the JSON file directly
+through its Get Data (Power Query) JSON import.</p>
+<pre class="bash"><code>jq -r &#39;[&quot;_time&quot;,&quot;sourcetype&quot;,&quot;host&quot;,&quot;EventCode&quot;,&quot;account&quot;,&quot;Logon_Type&quot;,&quot;Source_Network_Address&quot;,&quot;User&quot;,&quot;ParentImage&quot;,&quot;Image&quot;,&quot;CommandLine&quot;,&quot;SourceIp&quot;,&quot;DestinationIp&quot;,&quot;DestinationPort&quot;,&quot;src_ip&quot;,&quot;query&quot;,&quot;action&quot;,&quot;dest_ip&quot;,&quot;dest_port&quot;] as $h
+  | $h, (.events[] | .account = (.Account_Name[-1]? // &quot;&quot;) | [$h[] as $k | .[$k] // &quot;&quot;]) | @csv&#39; lab04_events.json &gt; lab04_events.csv</code></pre>
+<p>Expected: a CSV file with one header row and one row per event;
+<code>account</code> holds the last <code>Account_Name</code> value.</p>
+<p><strong>Your own Splunk without BOTSv3.</strong> Convert the pack to
+one JSON event per line and rename the three fields that clash with
+Splunk's own metadata, then upload <code>lab04_events.ndjson</code> with
+Settings → Add Data → Upload into a new index such as
+<code>lab04</code>:</p>
+<pre class="bash"><code>jq -c &#39;.events[] | .time = ._time | .log_source = .sourcetype | .src_host = .host
+  | del(._time, .sourcetype, .host)&#39; lab04_events.json &gt; lab04_events.ndjson</code></pre>
+<p>In the Lab 4 searches, replace <code>index=botsv3</code> with your
+index, <code>sourcetype=</code> with <code>log_source=</code> and
+<code>host=</code> with <code>src_host=</code>. If Splunk does not take
+event times from the <code>time</code> field automatically, set the
+timestamp field in the Add Data timestamp settings. Check with Step 1
+that every event arrived before you trust any count.</p>
+<p><strong>Evidence-pack alert cards.</strong> These are the cards for
+the triage exercise on the pack route. Each card tells you where the
+alert fired; finding and judging the evidence is your job.</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Card</th>
+<th>Rule</th>
+<th>Fired on</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>A1 — Multiple failed logons</td>
+<td>≥ 5 × EventCode 4625 for one account within 1 h</td>
+<td>Host <code>GMB-FS-01</code>, one account, between 08:00 and 09:00
+UTC on 15 September 2026</td>
+</tr>
+<tr class="even">
+<td>A2 — Encoded PowerShell</td>
+<td>Sysmon EventCode 1, <code>powershell.exe</code> with
+<code>-enc</code> in the command line</td>
+<td>Host <code>GMB-WS-0131</code>, user <code>GMB\nkaram</code>, 06:31
+UTC on 15 September 2026</td>
+</tr>
+<tr class="odd">
+<td>A3 — Rare process pair</td>
+<td>Parent/child pair seen &lt; 3 times</td>
+<td><code>agentupdater.exe</code> → <code>msiexec.exe</code>, seen
+twice, on hosts <code>GMB-WS-0108</code> and
+<code>GMB-WS-0126</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="checkpoint-questions">Checkpoint questions</h2>
+<p>Answer these in the worksheet, in two to four sentences each.</p>
+<ol type="1">
+<li>Why does every Lab 4 search include <code>earliest=0</code>, and
+what would you see without it?</li>
+<li>Why does Step 3 use <code>mvindex(Account_Name, -1)</code>? Which
+account would you count if you used the first value instead?</li>
+<li>Your Step 3 or P3 top row: brute force or password spraying? Name
+the ATT&amp;CK v19 sub-technique and give the threshold (count and
+window) you would set for an alert on it.</li>
+<li>Step 4 counts every success, not only those after the failures.
+Show, with your own evidence, which successful logon followed the
+failures and from which address.</li>
+<li>Why can Step 6's <code>*-enc*</code> wildcard return command lines
+that are not encoded commands? Rewrite the condition so it matches only
+real encoded commands.</li>
+<li>Which field lets you link a workstation's Sysmon events to failed
+logons recorded on a server? Why does joining on <code>host</code> alone
+miss the link?</li>
+<li>Why is a rare parent → child pair a lead and not a verdict? Give one
+benign and one malicious reason a pair can be rare.</li>
+<li>Windows Security 4688 also records new processes. What does Sysmon
+EventCode 1 give you that 4688 might not, and what configuration does
+4688 need before it records command lines?</li>
+<li>Firewall pivot: paste the firewall records that match (a) the
+outbound connection of the host that ran encoded PowerShell and (b) the
+burst of failed logons, each as
+<code>&lt;_time&gt; &lt;action&gt; &lt;src_ip&gt; -&gt; &lt;dest_ip&gt;:&lt;dest_port&gt;</code>
+(for a burst, give the count and the first and last time). What does the
+firewall confirm or add that the Sysmon and Windows Security events
+alone do not? On the tool route, an empty firewall result with its
+search is a valid answer.</li>
+</ol>
+<h2 id="deliverable-checklist">Deliverable checklist</h2>
+<p>Submit the <strong>Lab 04 deliverable</strong> (paste text only; no
+screenshots or file uploads) with:</p>
+<ul>
+<li>The route you used (tool route or evidence pack), and for the tool
+route your Splunk version and the add-on versions shown in Apps.</li>
+<li>H1–H6: each answer with the SPL (or jq command) that produced it and
+its output pasted as text.</li>
+<li>The decoded text of every encoded command you found, with its intent
+in one sentence.</li>
+<li>The five-line timeline for H6, with an ATT&amp;CK v19 technique per
+line checked on attack.mitre.org.</li>
+<li>Three completed triage write-ups (A1, A2, A3), each with two pieces
+of evidence, a classification and a next action.</li>
+<li>Answers to checkpoint questions 1–9.</li>
+<li>Confirmation that you looked up, resolved or contacted none of the
+addresses or domains in the data and ran none of the decoded
+commands.</li>
+</ul>
+<nav class="pn" aria-label="Lessons"><a href="S04-notes.html">← Session 04 notes</a><a href="S05-notes.html">Session 05 notes →</a></nav></main></body></html>

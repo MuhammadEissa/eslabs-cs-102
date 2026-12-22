@@ -1,0 +1,47 @@
+Lab 09 — Risk, mapping and the executive page: worksheet
+
+Follow the Lab 09 lesson, then copy this template into your answer and fill every field. Keep the IDs so your instructor can find each answer. Paste formulas, working and results as text. No screenshots or file uploads.
+
+Both routes use the same two files (lab09_assets.csv, lab09_findings.csv). Tool route = spreadsheet workflow; Evidence pack = by hand with a calculator.
+Route used (delete one): Tool route / Evidence pack
+Tool route only: spreadsheet application and version:
+Sector of your cohort (delete one): Banking (Gulf Meridian Bank) / Healthcare (Al Noor Health)
+
+RISK REGISTER
+Q1. Formulas used (tool route) or the rule applied per value (by hand):
+| finding_id | Likelihood (working) | Impact (working) | Score | Band |
+|  |  |  |  |  |
+Count per band: Critical __ · High __ · Medium __ · Low __
+
+Q2. Top five risks:
+| Rank | finding_id | Score | Band | Response | Owner | Action | Due date | Overdue on 1 Oct 2026? |
+|  |  |  |  |  |  |  |  |  |
+One ranking decision settled by the tie-break rule, explained:
+One finding where you agree or disagree with the method's result, and why:
+
+MAPPING
+Q3. Every Critical and High finding:
+| finding_id | CSF 2.0 subcategory (ID and wording) | Your sector's requirement (ID and title, from the text) | Personal data? PDPL relevance |
+|  |  |  |  |
+Regulatory texts used (title and version or date):
+
+METRICS
+Q4. Per incident: finding_id, hours to detect, hours to resolve:
+MTTD (hours, one decimal):
+MTTR (hours, one decimal):
+What the mean hides (one or two sentences):
+
+EXECUTIVE PAGE
+Q5. Paste the one-page report (plain text, one A4 page, about 400–500 words):
+
+CHECKPOINT QUESTIONS (two to four sentences each)
+1. Two findings with a similar kind of weakness but very different risk scores, and the inputs that made the difference:
+2. One finding whose score or band changes because of the compensating-control rule; whether to trust the control, and the evidence you would ask for:
+3. One advantage of taking the higher of classification and availability for impact, and one situation where it understates impact:
+4. Why impact is at least 4 for assets with personal data, and the consequences that rule stands for:
+5. Why a closed incident stays in the register with a score, and what its treatment should be:
+6. Why cite a clause from the current official text rather than from a previous report or a vendor's mapping table:
+7. What you would add next to a mean over few incidents so the committee does not draw the wrong conclusion:
+8. The one decision in your report you would defend first, and why:
+
+Confirmation: I uploaded the files and my report to no online service (yes/no):

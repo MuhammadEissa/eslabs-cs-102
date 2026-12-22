@@ -1,0 +1,59 @@
+GULF MERIDIAN BANK - POST-INCIDENT REPORT (EXTRACT)
+Report GMB-IR-2026-031 · Prepared by the GMB Cyber Defence Centre · 2026-09-02
+
+SYNTHETIC TRAINING DOCUMENT. Written for ESLabs Academy Cybersecurity 102, Lab 01.
+Gulf Meridian Bank, its staff, hosts, accounts and this incident are fictional. Internal
+addresses are private (RFC 1918); external addresses and domains come from ranges and names
+reserved for documentation. Do not look up, resolve or contact any of them.
+
+SCOPE AND METHOD
+This extract covers the intrusion from the adversary's preparation in July 2026 to its
+departure on 4 August 2026. Sources: mail gateway and proxy logs, Sysmon and Windows Security
+events forwarded to the SIEM, domain controller logs, endpoint protection console records,
+registrar records obtained through law enforcement, and interviews with staff. Times are UTC
+(UAE local time is UTC+4).
+
+The investigators track the adversary as activity cluster GMB-CL-2026-07. Attribution to a
+named group has not been established. Each tagged paragraph below describes one adversary
+behaviour, in time order. The report deliberately states behaviours, not framework labels.
+
+NARRATIVE
+
+[P01] Between 2026-07-06 and 2026-07-20 the adversary compiled a list of bank staff. The phishing emails described in P03 were addressed to 41 employees by name, and every recipient's name, job title and reporting line matched either the "Our leadership" pages of the bank's public website or the employee's public profile on a professional networking site. No bank system was touched in this phase; investigators reconstructed it from the recipient list and from the order in which the profiles had been viewed, which a networking-site representative confirmed for six of the profiles.
+
+[P02] On 2026-07-22 the adversary registered the lookalike domain gulfmeridian-careers.example through a commercial registrar, paying with a prepaid card, and published mail records for it eight days before the first email was sent. The name imitates the bank's real domain, gulfmeridian.example. The registrar's records list no other domains for the same account.
+
+[P03] On 2026-07-30 at 05:12 UTC, 41 staff received an email from hr-notice@gulfmeridian-careers.example with the subject "Salary revision 2026 - action required". Each message carried an HTML attachment, Salary_Revision_2026.html, which greeted the recipient by first name. The mail gateway delivered all 41 messages: the sender domain was eight days old but on no block list, and the attachment held no macro or executable. At 06:47 UTC an HR officer on workstation GMB-WS-0233 (10.20.40.233) opened the attachment, which displayed a convincing salary form and offered a download, SalaryForm.exe, that she saved and ran.
+
+[P04] Eleven seconds after SalaryForm.exe started, Sysmon on GMB-WS-0233 recorded it launching cmd.exe /c with a chained command line that created the folder C:\ProgramData\Microsoft\EdgeUpdate, copied SalaryForm.exe into it under a new name, started the copy and deleted the original from the Downloads folder. The same pattern, one long command line with four steps joined by "&", appears on no other workstation in the bank's 90 days of Sysmon data.
+
+[P05] The copy was named MicrosoftEdgeUpdateCore.exe and placed in C:\ProgramData\Microsoft\EdgeUpdate, a folder and file name chosen to look like the browser's own update service. The genuine updater on bank workstations lives under C:\Program Files (x86)\Microsoft\EdgeUpdate and is signed by Microsoft; this file was unsigned and 4.1 MB larger than any genuine update component.
+
+[P06] To survive reboots, the implant wrote a value named EdgeUpdateCore under HKCU\Software\Microsoft\Windows\CurrentVersion\Run pointing at MicrosoftEdgeUpdateCore.exe, so that it started again every time the HR officer logged on. The value was created at 06:48:02 UTC and is the only Run-key change on GMB-WS-0233 in the investigation window.
+
+[P07] From 07:03 UTC the implant beaconed every 300 seconds, plus or minus about 20 percent, to sync.cdn-edgecloud.example (203.0.113.77) on tcp/443. Proxy logs show HTTPS POST requests to /api/v2/telemetry with a browser-like User-Agent string, request bodies of 300 to 600 bytes, and responses that grew to several kilobytes whenever the operator sent instructions. No other host in the bank contacted that domain.
+
+[P08] On 2026-08-03 at 09:15 UTC the operator ran rundll32.exe with comsvcs.dll to write the memory of the lsass.exe process to a file in C:\Windows\Temp, then pulled the file back over the beacon and deleted it. Among the credentials cached on GMB-WS-0233 was the domain account of an IT support engineer, gmb\it.support07, who had logged on to the workstation to fix a printer the week before.
+
+[P09] Within the hour the operator, still on GMB-WS-0233, ran net group "Domain Admins" /domain and net group "GMB-Payments-Admins" /domain, followed by a query for members of every group whose name contained "Pay". The domain controller's logs show the queries came from the HR officer's session; the HR team has no business reason to run them.
+
+[P10] On 2026-08-04 at 08:31 UTC the operator used the support engineer's account to open a Remote Desktop session (Windows logon type 10) from GMB-WS-0233 to the payments file server GMB-PAY-FS-01 (10.30.20.45). The account was a member of GMB-Payments-Admins. Remote access from a user workstation to that server was allowed by the internal firewall because a temporary rule for a 2025 migration had never been removed.
+
+[P11] Six minutes later, on GMB-PAY-FS-01, the operator used sc.exe to stop the endpoint protection agent's service and set its start type to Disabled. The security console showed the server as "not reporting" for the next 19 hours but raised no alert, because health alerts for servers had been switched off during the same 2025 migration.
+
+[P12] Between 08:40 and 10:05 UTC the operator gathered 14,200 files from the server's payment-instruction and reconciliation shares into C:\PerfLogs\Admin and compressed them with 7-Zip (7za.exe, copied over from the workstation) into password-protected archive parts of 200 MB each.
+
+[P13] Between 2026-08-04 21:10 and 23:55 UTC the implant on GMB-WS-0233 uploaded the archive parts, after copying them back from the server over SMB, to sync.cdn-edgecloud.example over the same HTTPS channel it used for instructions: 2.3 GB in POST requests far larger than the earlier beacons. Outbound data loss prevention rules inspected only email and removable media, so the transfer raised no alert.
+
+[P14] At 23:58 UTC the operator cleared the Security event log on GMB-PAY-FS-01 with wevtutil. The server recorded event 1102 ("The audit log was cleared") as its last Security event, but the events forwarded to the SIEM before that moment survived, and they are the main source for paragraphs P10 to P12 of this report.
+
+DETECTION AND RESPONSE (SUMMARY)
+The intrusion was detected on 2026-08-05 at 07:20 UTC, when a SIEM correlation rule fired on
+event 1102 from a payments server. Responders isolated GMB-WS-0233 and GMB-PAY-FS-01 at
+08:05 UTC, disabled and reset the support engineer's account, blocked the lookalike and
+beacon domains at the mail gateway and proxy, and began notifying the regulator under the
+bank's incident-reporting procedure. Root causes recorded by the review board: a stale firewall
+rule, disabled server health alerts, a privileged account whose credentials were cached on a
+user workstation, and no egress monitoring for large HTTPS uploads.
+
+END OF EXTRACT

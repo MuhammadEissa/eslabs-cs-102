@@ -1,0 +1,43 @@
+Lab 07 — Evidence and timeline: worksheet
+
+Follow the Lab 07 lesson (tool route: a staged intrusion on your own Ubuntu VM; evidence-pack route: the four lab07 CSV files and lab07_evidence.txt), then copy this template into your answer and fill every field. Keep the IDs so your instructor can find each answer. Paste commands and their output as text. No screenshots or file uploads.
+
+Route used (delete one): Tool route / Evidence pack
+Tool route only: Ubuntu release; timedatectl output from T1:
+Evidence pack only: the tool you used (awk version, or the spreadsheet application):
+
+EVIDENCE HANDLING (O7.2)
+E1. SHA-256 of each evidence item, with the command and its output (pack: lab07_evidence.txt and the four CSV files; tool: volatile.txt, logical.tar, and disk.img if made):
+E2. Integrity verification: your working copy (pack) or transferred copy (tool) re-hashed, with the command and output, and one sentence on what a mismatch would mean and what you would do:
+E3. Chain-of-custody record for the main evidence file (pack: lab07_evidence.txt; tool: volatile.txt):
+| Case reference | |
+| Item number and description | |
+| Source (host, address, path) | |
+| Collected by, date and time (UTC) | |
+| Collection method and tool | |
+| Hash algorithm and value | |
+| Storage location | |
+| Transfer (date/time UTC, from, to, purpose, hash re-verified yes/no) | |
+
+TIMELINE (O7.3)
+T1. Pivot chain from the alert (pack) or from your first log entry (tool) to the attacker's entry point: one line per pivot, as <from source> <identifier used> -> <to source> <what it gave you>:
+T2. Timeline in UTC (pack: at least 15 lines; tool: at least 10), oldest first; same-second events with the cause before its effect:
+| Time (UTC) | Source file or log | Host | Event (facts only) | ATT&CK v19 technique (where one applies) |
+T3. Persistence: what ran after the attacker's session ended, how you found it (the pivot you used), and what the volatile capture shows about it:
+T4. Time normalisation: which sources you converted and how (time zone and any clock offset), with one example of an original value and its UTC value; the host clock offset recorded in the evidence (pack) or by timedatectl (tool):
+
+RESPONSE (O7.1)
+R1. Containment and eradication: at least five actions, each tied to a timeline line, in the order you would do them, with one sentence on what evidence you would preserve first:
+R2. Map your work in this lab to NIST SP 800-61 Rev. 3: for each of Detect, Respond and Recover, name at least one CSF 2.0 subcategory (for example RS.AN-07) and the lab step that delivered it; then say where your lessons learned would go:
+
+CHECKPOINT QUESTIONS (two to four sentences each)
+1. Why hash an evidence file before opening it, and what could change its hash without intended tampering?
+2. Order and justify (RFC 3227): disk image, process list, firewall logs held centrally, network connections.
+3. Logical backup versus bit stream image, and when NIST SP 800-86 says to take the image.
+4. Why is a process ID alone not a safe join key, and what do you add?
+5. Which identifier links a Windows logon to its processes, and why does it miss the scheduled task's process?
+6. What happens to your timeline if you forget to convert the local-time export? One concrete event pair.
+7. The Security log was cleared: why do the logon events still show what happened, and what did the clearing leave behind?
+8. In NIST SP 800-61 Rev. 3, which CSF 2.0 functions are preparation, which are incident response, and where do lessons learned go?
+
+Confirmation: I ran no command from the evidence pack and contacted no address from it (yes/no):

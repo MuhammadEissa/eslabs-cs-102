@@ -1,0 +1,41 @@
+GULF MERIDIAN BANK - CSIRT VOLATILE DATA CAPTURE
+SYNTHETIC TRAINING DATA - fictional organisation, no real system or person
+
+Case reference:            GMB-IR-2026-0922-01
+Host:                      GMB-FS-02 (10.20.10.25)
+Collected by:              A. Rahman, CSIRT (account GMB\csirt-arahman)
+Collection method:         built-in commands run from trusted media, output written to removable media
+Collection started (UTC):  2026-09-22T13:20:04Z (reference: CSIRT laptop synchronised to bank NTP)
+Host clock at that moment: 2026-09-22T17:20:41+04:00 (as displayed by the host)
+
+=== PROCESS LIST (pid, ppid, user, executable path) ===
+PID   PPID  USER                            PATH
+4     0     NT AUTHORITY\SYSTEM             System
+640   560   NT AUTHORITY\SYSTEM             C:\Windows\System32\services.exe
+652   560   NT AUTHORITY\SYSTEM             C:\Windows\System32\lsass.exe
+788   560   NT AUTHORITY\SYSTEM             C:\Windows\System32\winlogon.exe
+1196  640   NT AUTHORITY\NETWORK SERVICE    C:\Windows\System32\svchost.exe
+1240  640   NT AUTHORITY\SYSTEM             C:\Windows\System32\svchost.exe
+1310  640   NT AUTHORITY\LOCAL SERVICE      C:\Windows\System32\svchost.exe
+1888  640   NT AUTHORITY\SYSTEM             C:\Program Files\Windows Defender\MsMpEng.exe
+2216  1240  NT AUTHORITY\SYSTEM             C:\ProgramData\Updates\svchost.exe
+2290  640   NT AUTHORITY\SYSTEM             C:\Program Files\GMB\Backup\bkagent.exe
+7044  788   GMB\csirt-arahman               C:\Windows\explorer.exe
+7180  7044  GMB\csirt-arahman               C:\Windows\System32\cmd.exe
+
+=== ACTIVE NETWORK CONNECTIONS (netstat -ano) ===
+Proto  Local Address           Foreign Address         State         PID
+TCP    10.20.10.25:445         10.20.40.113:51522      ESTABLISHED   4
+TCP    10.20.10.25:60982       203.0.113.45:443        ESTABLISHED   2216
+TCP    10.20.10.25:3389        10.20.40.250:50644      ESTABLISHED   1196
+TCP    10.20.10.25:52210       10.20.10.10:389         TIME_WAIT     0
+
+=== LOGGED-ON USERS (query user) ===
+ USERNAME              SESSIONNAME        ID  STATE   LOGON TIME
+ csirt-arahman         rdp-tcp#4           2  Active  22/09/2026 17:18
+
+=== SCHEDULED TASKS (schtasks /query, non-Microsoft) ===
+WinUpdateCheck            C:\ProgramData\Updates\svchost.exe            SYSTEM  Ready
+GMB Backup Nightly        C:\Program Files\GMB\Backup\bkagent.exe  SYSTEM  Ready
+
+=== END OF CAPTURE ===

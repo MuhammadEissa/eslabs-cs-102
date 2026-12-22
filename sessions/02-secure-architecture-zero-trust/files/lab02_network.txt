@@ -1,0 +1,104 @@
+GULF MERIDIAN BANK - HYBRID NETWORK: ZONES, DIAGRAM AND SEGMENTATION POLICY
+Architecture review pack · Prepared for the 2026 annual security architecture review
+
+SYNTHETIC TRAINING DOCUMENT. Written for ESLabs Academy Cybersecurity 102, Lab 02 (practice).
+Gulf Meridian Bank and everything in this file are fictional. Internal addresses are private
+(RFC 1918); external addresses come from ranges reserved for documentation. Do not scan,
+resolve or contact any of them.
+Each lab's evidence pack in this course is an independent synthetic scenario at the same
+fictional bank: host and external addresses are not consistent between packs, so do not link
+incidents across labs.
+
+1. ZONES
+  Code  Name                                            Address range
+  INET  Internet                                        any external address
+  VND   Vendor network (ATM support company)            198.51.100.0/24
+  DMZ   Perimeter DMZ                                   10.10.10.0/24
+  USR   User networks (HQ and branches)                 10.20.0.0/16
+  APP   Application servers                             10.30.10.0/24
+  CORE  Core banking and card systems (PCI DSS scope)   10.30.20.0/24
+  MGT   Management (jump host, SIEM)                    10.40.0.0/24
+  BKP   Backup                                          10.40.10.0/24
+  CLD   Public cloud tenant (analytics)                 10.50.0.0/16
+
+2. DIAGRAM (logical; every arrow crossing a box edge passes a firewall or security group)
+
+                      INTERNET (customers, staff at home, vendors)
+                             |                             |
+                [ Edge firewall GMB-FW-EDGE ]     [ Cloud security groups ]
+                             |                             |
+   +-------------------------+-----------+     +-----------+-----------------------+
+   | DMZ  WAF-01  MTA-01  VPN-01  PRX-01 |     | CLD  CLB-01 (load balancer)       |
+   +-------------------------+-----------+     |      CLD-VM-03 (analytics VM)     |
+                             |                 +-----------+-----------------------+
+                [ Internal firewall GMB-FW-INT ]===========+  site-to-site VPN
+                             |
+   +-----------+     +-------+-------------+     +------------------------------+
+   | USR       |-----| APP  APP-01  API-01 |-----| CORE  CBS-DB-01  CARD-01     |
+   | HQ and    |     |      EXCH-01        |     |       ATM-SW-01  (PCI scope) |
+   | branches  |     +---------------------+     +------------------------------+
+   +-----------+
+                     +---------------------+     +------------------------------+
+   VND (vendor) ---> | MGT  JMP-01 SIEM-01 |     | BKP  BKP-01                  |
+   via edge firewall +---------------------+     +------------------------------+
+
+3. HOSTS
+  Zone  Host           Address      Role
+  DMZ   GMB-WAF-01     10.10.10.10  Web application firewall / reverse proxy for internet banking
+  DMZ   GMB-MTA-01     10.10.10.20  Inbound mail relay
+  DMZ   GMB-VPN-01     10.10.10.30  Staff remote-access VPN gateway
+  DMZ   GMB-PRX-01     10.10.10.40  Outbound web proxy
+  APP   GMB-APP-01     10.30.10.11  Internet banking and staff portal application
+  APP   GMB-API-01     10.30.10.12  API gateway (mobile app, cloud analytics, card switch)
+  APP   GMB-EXCH-01    10.30.10.25  Internal mail server
+  CORE  GMB-CBS-DB-01  10.30.20.21  Core banking database
+  CORE  GMB-CARD-01    10.30.20.31  Card switch
+  CORE  GMB-ATM-SW-01  10.30.20.41  ATM switch
+  MGT   GMB-JMP-01     10.40.0.10   Jump host with web gateway (privileged access, MFA)
+  MGT   GMB-SIEM-01    10.40.0.50   SIEM collector
+  BKP   GMB-BKP-01     10.40.10.5   Backup server
+  CLD   GMB-CLB-01     10.50.0.10   Cloud load balancer
+  CLD   GMB-CLD-VM-03  10.50.1.23   Analytics virtual machine
+
+4. SEGMENTATION POLICY (approved by the Information Security Committee, 2024)
+  P1  Default deny. A flow between two different zones is allowed only if it matches a row in
+      the approved-flow table below (source zone and host, destination zone and host, port).
+      "*" means any host in that zone. A rule allowing any port never matches a row.
+  P2  Encryption. Every flow between two different zones is encrypted in transit.
+  P3  Strong authentication. Every flow into the jump host GMB-JMP-01 uses multifactor
+      authentication (MFA).
+  Flows inside one zone are outside this policy (see the architecture review notes).
+
+  Approved cross-zone flows (all TCP)
+  ID   Src   Src host    -> Dst   Dst host       Ports
+  A01  INET  *           -> DMZ   GMB-WAF-01     tcp/443
+  A02  INET  *           -> DMZ   GMB-VPN-01     tcp/443
+  A03  INET  *           -> DMZ   GMB-MTA-01     tcp/25
+  A04  DMZ   GMB-WAF-01  -> APP   GMB-APP-01     tcp/8443
+  A05  DMZ   GMB-MTA-01  -> APP   GMB-EXCH-01    tcp/25
+  A06  DMZ   GMB-PRX-01  -> INET  *              tcp/443
+  A07  USR   *           -> DMZ   GMB-PRX-01     tcp/8080
+  A08  USR   *           -> APP   GMB-APP-01     tcp/443
+  A09  USR   *           -> APP   GMB-EXCH-01    tcp/443
+  A10  USR   *           -> MGT   GMB-JMP-01     tcp/443
+  A11  APP   *           -> CORE  GMB-CBS-DB-01  tcp/1521
+  A12  APP   GMB-API-01  -> CORE  GMB-CARD-01    tcp/8443
+  A13  APP   GMB-EXCH-01 -> DMZ   GMB-MTA-01     tcp/25
+  A14  MGT   GMB-JMP-01  -> DMZ   *              tcp/22, tcp/3389
+  A15  MGT   GMB-JMP-01  -> APP   *              tcp/22, tcp/3389
+  A16  MGT   GMB-JMP-01  -> CORE  *              tcp/22, tcp/3389
+  A17  MGT   GMB-JMP-01  -> BKP   *              tcp/22, tcp/3389
+  A18  MGT   GMB-JMP-01  -> CLD   *              tcp/22
+  A19  *     *           -> MGT   GMB-SIEM-01    tcp/9997
+  A20  BKP   GMB-BKP-01  -> APP   *              tcp/10000
+  A21  BKP   GMB-BKP-01  -> CORE  *              tcp/10000
+  A22  CLD   *           -> APP   GMB-API-01     tcp/443
+  A23  INET  *           -> CLD   GMB-CLB-01     tcp/443
+  A24  VND   *           -> MGT   GMB-JMP-01     tcp/443
+
+5. FLOW DATA
+  lab02_flows.csv lists every firewall and security-group rule that carried traffic during the
+  week of 2026-09-07, one row per rule and direction, plus two same-zone flows recorded by the
+  internal NetFlow collector. Columns: flow_id, src_zone, src_host, src_ip, dst_zone, dst_host,
+  dst_ip, dst_port ("*" = any), protocol, encrypted (yes/no), mfa (yes/no/n/a), sessions_7d,
+  rule_name, business_purpose.

@@ -1,0 +1,53 @@
+Lab 04 — Splunk hunts: brute force and suspicious processes: worksheet
+
+Follow the Lab 04 lesson (tool route on Splunk with BOTSv3, or the evidence-pack route with lab04_events.json), then copy this template into your answer and fill every field. Keep the IDs so your instructor can find each answer. Paste searches, commands and their output as text; describe charts in words. No screenshots or file uploads.
+
+Route used (delete one): Tool route / Evidence pack
+Tool route only: Splunk version and the Windows, Sysmon, Stream and CIM add-on versions shown in Apps:
+Evidence pack only: jq version (jq --version), or the spreadsheet you used:
+
+STEPS 1–2 — Data and field discovery
+Step 1 / P1 result (sourcetype and count):
+Step 2 / P2 result (EventCodes; Sysmon fields with counts). Note any field name that differs from the lab:
+
+HUNT QUESTIONS (paste the search or command AND its output for each)
+H1. Number of distinct sourcetypes and the one with the most events:
+H2. Source address with the most failed logons; number of distinct accounts it tried; brute force or password spraying, with a one-sentence justification:
+H3. Every account with at least 5 failures followed by a success: account, host, first-seen time, and the successful logon that came after the failures with its source address (or "none", with the query):
+H4. The most suspicious rare parent -> child pair and why (normal-baseline argument or ATT&CK technique):
+H5. Encoded PowerShell: host, user, parent process, the decoded command as text, and its intent in one sentence:
+H6. Five-line timeline of the host you investigated (time UTC · source · event · ATT&CK v19 technique), including one DNS indicator:
+1.
+2.
+3.
+4.
+5.
+Mini-challenge (optional, ungraded): H2 rewritten with timechart:
+
+ALERT TRIAGE (one block per alert: A1, A2, A3)
+Tool route: copy the card values your instructor gave you. Evidence pack: use the cards in the lab.
+A1 — Multiple failed logons
+| Classification (True positive / Benign true positive / False positive) | |
+| Evidence 1 (query + result) | |
+| Evidence 2 (query + result) | |
+| Scope (hosts, users, time window) | |
+| ATT&CK technique (v19) | |
+| Severity and escalation decision | |
+| Recommended next action or tuning | |
+A2 — Encoded PowerShell
+(same seven fields)
+A3 — Rare process pair
+(same seven fields)
+
+CHECKPOINT QUESTIONS (two to four sentences each)
+1. Why does every Lab 4 search include earliest=0, and what would you see without it?
+2. Why does Step 3 use mvindex(Account_Name, -1)? Which account would you count if you used the first value instead?
+3. Your Step 3 or P3 top row: brute force or password spraying? Name the ATT&CK v19 sub-technique and give the threshold (count and window) you would set for an alert on it.
+4. Step 4 counts every success, not only those after the failures. Show, with your own evidence, which successful logon followed the failures and from which address.
+5. Why can the *-enc* wildcard return command lines that are not encoded commands? Rewrite the condition so it matches only real encoded commands.
+6. Which field lets you link a workstation’s Sysmon events to failed logons recorded on a server? Why does joining on host alone miss the link?
+7. Why is a rare parent -> child pair a lead and not a verdict? Give one benign and one malicious reason a pair can be rare.
+8. What does Sysmon EventCode 1 give you that Windows 4688 might not, and what configuration does 4688 need before it records command lines?
+9. Firewall pivot: the firewall records matching (a) the outbound connection of the host that ran encoded PowerShell and (b) the burst of failed logons, each as <_time> <action> <src_ip> -> <dest_ip>:<dest_port> (for a burst: count, first and last time). What does the firewall confirm or add? (Tool route: an empty result with its search is valid.)
+
+Confirmation: I did not look up, resolve or contact any address or domain in the data, and I did not run any decoded command (yes/no):

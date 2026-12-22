@@ -1,0 +1,580 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lab 05 — PCAP, Zeek and a Sigma rule | Cybersecurity 102</title><meta name="description" content="Session 05: Network Traffic Analysis &amp; Detection Engineering"><link rel="icon" href="../assets/icon.png"><link rel="stylesheet" href="../assets/read.css"></head><body><div class="bar"><div><a href="../index.html">Cybersecurity 102</a><a href="https://github.com/MuhammadEissa/eslabs-cs-102/blob/main/sessions/05-network-traffic-analysis-detection-engineering/lab.md">View on GitHub</a></div></div><main><p class="ses">Session 05: Network Traffic Analysis &amp; Detection Engineering</p><h1>Lab 05 — PCAP, Zeek and a Sigma rule</h1><div class="files"><h2>Files for this practice</h2><ul><li><a href="../sessions/05-network-traffic-analysis-detection-engineering/files/lab05_conn.log" download>Lab 05 Zeek conn.log: two hours of Gulf Meridian Bank user-network connections (synthetic)</a></li><li><a href="../sessions/05-network-traffic-analysis-detection-engineering/files/lab05_dns.log" download>Lab 05 Zeek dns.log (synthetic)</a></li><li><a href="../sessions/05-network-traffic-analysis-detection-engineering/files/lab05_http.log" download>Lab 05 Zeek http.log (synthetic)</a></li><li><a href="../sessions/05-network-traffic-analysis-detection-engineering/files/lab05_files.log" download>Lab 05 Zeek files.log with file hashes (synthetic)</a></li><li><a href="../sessions/05-network-traffic-analysis-detection-engineering/files/lab05_sigma_samples.json" download>Lab 05 Sigma test set: Zeek-style HTTP events (synthetic)</a></li><li><a href="../sessions/05-network-traffic-analysis-detection-engineering/worksheet.txt" download>Worksheet to fill in</a></li></ul></div><h2 id="objectives">Objectives</h2>
+<p>In two and a half hours you analyse network traffic the way a SOC
+does: you turn a capture into Zeek logs, extract indicators of
+compromise, decide which periodic traffic is command-and-control
+beaconing and which is not, and then write and test a Sigma rule. You
+can work on a public packet capture in Wireshark and Zeek on your own
+analysis VM (the tool route), or on the synthetic Zeek logs attached to
+this lesson (the evidence-pack route). Both routes answer the same
+questions (N1–N4, S1–S2) and are submitted through the <strong>Lab 05
+deliverable</strong>. The Sigma part uses the same test set,
+<code>lab05_sigma_samples.json</code>, on both routes.</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>ID</th>
+<th>Objective</th>
+<th>Bloom</th>
+<th>Lab parts</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>O5.1</td>
+<td>Extract network IOCs (IPs, domains, user agents, file hashes) from a
+PCAP with Wireshark and Zeek</td>
+<td>Apply</td>
+<td>Steps 1–4, N1–N2</td>
+</tr>
+<tr class="even">
+<td>O5.2</td>
+<td>Differentiate C2 beaconing from benign web traffic using timing,
+size and destination patterns</td>
+<td>Analyse</td>
+<td>Step 5, N3–N4</td>
+</tr>
+<tr class="odd">
+<td>O5.3</td>
+<td>Build a Sigma detection rule for a given ATT&amp;CK technique and
+validate it against sample logs</td>
+<td>Create</td>
+<td>Steps 6–7, S1–S2</td>
+</tr>
+</tbody>
+</table></div>
+<p>Mapping: NICE Work Role PD-WRL-001 Defensive Cybersecurity · CySA+
+CS0-004 Domain 1.0 Security Operations · NIST CSF 2.0 DE.CM and DE.AE ·
+MITRE ATT&amp;CK v19 T1071.001 Web Protocols, T1105 Ingress Tool
+Transfer · Sigma. The concepts behind every step are in the Session 05
+notes.</p>
+<h2 id="safety">Safety</h2>
+<blockquote>
+<p><strong>Scope and authorisation</strong></p>
+<ul>
+<li>Work only on your own isolated analysis VM (tool route) or on the
+evidence pack on your own computer. Do not capture traffic on an
+employer's or anyone else's network: recording other people's traffic
+without authorisation is illegal in most jurisdictions, including the
+UAE.</li>
+<li>The public capture on the tool route contains <strong>real malicious
+traffic and real internet addresses</strong>. Analyse it only inside
+your analysis VM, with no route to your home or work network if you can
+avoid it. Do not look up, resolve, scan, browse to or block-test any
+address, domain or URL from the capture or the pack.</li>
+<li>Files exported from a malicious capture may be <strong>live
+malware</strong>. Never open or run them; hash them and delete them at
+the end of the lab. Do not upload them, or their hashes, to online
+sandboxes or reputation services.</li>
+<li>Run Zeek with only the scripts the lab names. Do not load the
+default site policy (<code>local</code>), which performs outbound hash
+lookups.</li>
+<li>The evidence pack is synthetic: internal hosts use private (RFC
+1918) addresses, and external addresses and names come from
+documentation ranges and reserved domains.</li>
+<li>UAE Federal Decree-Law No. 34 of 2021 on Combatting Rumours and
+Cybercrimes criminalises unauthorised access to information systems.
+Your lab VM and the provided files are your only authorised scope in
+this course.</li>
+</ul>
+</blockquote>
+<h2 id="tool-procedure">Tool procedure</h2>
+<p><strong>Time:</strong> 150 minutes (Steps 1–4 and N1–N2: 55 minutes;
+Step 5 and N3–N4: 45 minutes; Steps 6–7 and S1–S2: 50 minutes). If you
+have no analysis VM, go straight to the next section; Steps 6 and 7
+apply to both routes.</p>
+<h3 id="environment">Environment</h3>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Analysis VM</td>
+<td>Linux VM (for example Ubuntu or Kali) with no shared folders and a
+host-only or isolated network</td>
+</tr>
+<tr class="even">
+<td>Wireshark and tshark</td>
+<td>Current stable release from your distribution or wireshark.org;
+<code>capinfos</code> comes with it</td>
+</tr>
+<tr class="odd">
+<td>Zeek</td>
+<td>A current release from zeek.org or your distribution's packages;
+<code>zeek-cut</code> comes with it</td>
+</tr>
+<tr class="even">
+<td>sigma-cli</td>
+<td><code>python3 -m pip install sigma-cli</code> (or
+<code>pipx install sigma-cli</code>), then
+<code>sigma plugin install splunk</code></td>
+</tr>
+<tr class="odd">
+<td>Capture</td>
+<td>A public capture from the Stratosphere Laboratory datasets (<a
+href="https://www.stratosphereips.org/datasets-overview">https://www.stratosphereips.org/datasets-overview</a>),
+chosen by your instructor, who gives you its file name, source URL and
+SHA-256 hash</td>
+</tr>
+</tbody>
+</table></div>
+<p>Record your actual output in the worksheet: tool-route answers are
+graded against your own pasted evidence. Different Zeek and Wireshark
+versions can print slightly different fields; use what your build
+prints.</p>
+<h3 id="step-1--verify-and-describe-the-capture-10-min">Step 1 — Verify
+and describe the capture (≈10 min)</h3>
+<pre class="bash"><code>sha256sum capture.pcap
+capinfos capture.pcap</code></pre>
+<p>Expected: <code>&lt;sha256&gt;  capture.pcap</code>, which must equal
+the hash your instructor gave you (stop and ask if it does not), then a
+summary with lines such as
+<code>Number of packets: &lt;count&gt;</code>,
+<code>First packet time: &lt;time&gt;</code>,
+<code>Last packet time: &lt;time&gt;</code> and
+<code>Capture duration: &lt;seconds&gt;</code>. Some dataset files are
+compressed or password-protected; your instructor tells you how to
+unpack yours.</p>
+<h3 id="step-2--first-look-in-wireshark-and-tshark-15-min">Step 2 —
+First look in Wireshark and tshark (≈15 min)</h3>
+<p>Open the capture in Wireshark and look at <strong>Statistics →
+Protocol Hierarchy</strong>, <strong>Statistics → Conversations</strong>
+(IPv4 and TCP tabs) and <strong>Statistics → Endpoints</strong>. Then
+record the same views as text:</p>
+<pre class="bash"><code>tshark -r capture.pcap -q -z io,phs
+tshark -r capture.pcap -q -z conv,tcp | head -30
+tshark -r capture.pcap -q -z endpoints,ip | head -30</code></pre>
+<p>Expected: a protocol tree with
+<code>&lt;protocol&gt; frames:&lt;count&gt; bytes:&lt;count&gt;</code>
+lines, then conversation rows as
+<code>&lt;address A&gt;:&lt;port&gt; &lt;-&gt; &lt;address B&gt;:&lt;port&gt; &lt;frames&gt; &lt;bytes&gt; ...</code>,
+then endpoint rows as
+<code>&lt;address&gt; &lt;packets&gt; &lt;bytes&gt; ...</code>. Describe
+the traffic mix in two sentences for N1.</p>
+<h3 id="step-3--generate-zeek-logs-10-min">Step 3 — Generate Zeek logs
+(≈10 min)</h3>
+<pre class="bash"><code>mkdir -p ~/lab05/zeek &amp;&amp; cd ~/lab05/zeek
+zeek -C -r ../capture.pcap frameworks/files/hash-all-files
+ls -1 *.log</code></pre>
+<p>Expected: a list of log files that includes <code>conn.log</code>,
+<code>dns.log</code> and, if the capture has unencrypted web traffic,
+<code>http.log</code> and <code>files.log</code>. Missing
+<code>http.log</code> is a finding (no plain HTTP was seen), not an
+error.</p>
+<h3 id="step-4--extract-indicators-20-min">Step 4 — Extract indicators
+(≈20 min)</h3>
+<p>Top destinations, rare DNS names, web hosts and user agents, and
+files with hashes:</p>
+<pre class="bash"><code>zeek-cut id.orig_h id.resp_h id.resp_p proto service &lt; conn.log | sort | uniq -c | sort -rn | head -20
+zeek-cut query id.orig_h &lt; dns.log | sort -u | cut -f1 | sort | uniq -c | sort -n | head -20
+zeek-cut host user_agent &lt; http.log | sort | uniq -c | sort -n | head -20
+zeek-cut ts id.orig_h host uri method status_code resp_mime_types resp_fuids &lt; http.log | head -40
+zeek-cut fuid mime_type seen_bytes md5 sha256 &lt; files.log | sort -u -k2,2 | head -20</code></pre>
+<p>Expected, in order:
+<code>&lt;count&gt; &lt;orig_h&gt; &lt;resp_h&gt; &lt;resp_p&gt; &lt;proto&gt; &lt;service&gt;</code>
+rows (busiest first);
+<code>&lt;number of clients&gt; &lt;query&gt;</code> rows (names asked
+by the fewest internal hosts first);
+<code>&lt;count&gt; &lt;host&gt; &lt;user agent&gt;</code> rows (rarest
+first);
+<code>&lt;ts&gt; &lt;orig_h&gt; &lt;host&gt; &lt;uri&gt; &lt;method&gt; &lt;status&gt; &lt;mime types&gt; &lt;file IDs&gt;</code>
+rows;
+<code>&lt;fuid&gt; &lt;mime type&gt; &lt;bytes&gt; &lt;md5&gt; &lt;sha256&gt;</code>
+rows. Build the N2 indicator table from these: every value with the log
+and command it came from, and its context (first time seen, which
+internal hosts, how often).</p>
+<h3 id="step-5--find-periodic-traffic-and-judge-it-45-min">Step 5 — Find
+periodic traffic and judge it (≈45 min)</h3>
+<p><strong>The timing method</strong> (use it exactly; the pack route
+uses the same one). For each combination of internal host, external
+destination address and destination port with at least 10 connections in
+<code>conn.log</code>:</p>
+<ol type="1">
+<li>Sort the connection start times (<code>ts</code>) and compute the
+gaps between consecutive connections, in seconds.</li>
+<li><strong>Interval</strong> = the median gap (for an even number of
+gaps, the mean of the two middle values), rounded to the nearest
+second.</li>
+<li><strong>Jitter</strong> = (max − min) ÷ (2 × median) × 100, where
+max and min are the largest and smallest gap, rounded to the nearest
+whole percent.</li>
+<li>A pair is <strong>periodic</strong> when its jitter is 20% or less.
+Periodic is not the same as malicious: decide that from size,
+destination and protocol features (notes, section 5).</li>
+</ol>
+<p>This loop applies the method to every pair. It runs in Bash or zsh;
+<code>zeek-cut</code> comes with Zeek.</p>
+<pre class="bash"><code>zeek-cut id.orig_h id.resp_h id.resp_p &lt; conn.log | awk -F&#39;\t&#39; &#39;$2 !~ /^(10|192\.168)\./ &amp;&amp; $2 !~ /^172\.(1[6-9]|2[0-9]|3[01])\./&#39; \
+  | sort | uniq -c | awk &#39;$1 &gt;= 10 { print $2 &quot;\t&quot; $3 &quot;\t&quot; $4 }&#39; &gt; pairs.txt
+while IFS=$&#39;\t&#39; read -r o r p; do
+  zeek-cut ts id.orig_h id.resp_h id.resp_p &lt; conn.log \
+    | awk -F&#39;\t&#39; -v o=&quot;$o&quot; -v r=&quot;$r&quot; -v p=&quot;$p&quot; &#39;$2 == o &amp;&amp; $3 == r &amp;&amp; $4 == p { print $1 }&#39; \
+    | sort -n | awk &#39;NR &gt; 1 { print $1 - prev } { prev = $1 }&#39; | sort -n \
+    | awk -v pair=&quot;$o -&gt; $r:$p&quot; &#39;{ a[NR] = $1 } END { m = (NR % 2) ? a[(NR + 1) / 2] : (a[NR / 2] + a[NR / 2 + 1]) / 2;
+        printf &quot;%.0f%%\t%s\tconnections %d\tinterval %.0f\n&quot;, 100 * (a[NR] - a[1]) / (2 * m), pair, NR + 1, m }&#39;
+done &lt; pairs.txt | sort -n</code></pre>
+<p>Expected: one row per pair as
+<code>&lt;jitter&gt;% &lt;orig_h&gt; -&gt; &lt;resp_h&gt;:&lt;resp_p&gt; connections &lt;count&gt; interval &lt;seconds&gt;</code>,
+most regular first. For each periodic pair, gather the evidence that
+decides it:</p>
+<pre class="bash"><code>zeek-cut id.orig_h id.resp_h id.resp_p &lt; conn.log | awk -F&#39;\t&#39; -v r=&quot;&lt;DEST_IP&gt;&quot; -v p=&quot;&lt;PORT&gt;&quot; &#39;$2 == r &amp;&amp; $3 == p { print $1 }&#39; | sort -u | wc -l
+zeek-cut id.orig_h id.resp_h orig_bytes resp_bytes &lt; conn.log | awk -F&#39;\t&#39; -v o=&quot;&lt;HOST&gt;&quot; -v r=&quot;&lt;DEST_IP&gt;&quot; &#39;$1 == o &amp;&amp; $2 == r { print $3 &quot;\t&quot; $4 }&#39; | sort | uniq -c | sort -rn | head
+zeek-cut query answers &lt; dns.log | awk -F&#39;\t&#39; -v r=&quot;&lt;DEST_IP&gt;&quot; &#39;index($2, r)&#39; | sort | uniq -c
+zeek-cut id.orig_h id.resp_h host uri user_agent status_code &lt; http.log | awk -F&#39;\t&#39; -v r=&quot;&lt;DEST_IP&gt;&quot; &#39;$2 == r&#39; | sort | uniq -c | head</code></pre>
+<p>Expected, in order: <code>&lt;number of internal hosts&gt;</code>
+that talk to that destination and port;
+<code>&lt;count&gt; &lt;orig_bytes&gt; &lt;resp_bytes&gt;</code> rows
+(how uniform the sizes are);
+<code>&lt;count&gt; &lt;query&gt; &lt;answers&gt;</code> rows (which
+names resolve to the address);
+<code>&lt;count&gt; &lt;orig_h&gt; &lt;resp_h&gt; &lt;host&gt; &lt;uri&gt; &lt;user agent&gt; &lt;status&gt;</code>
+rows (empty for TLS traffic).</p>
+<h3 id="step-6--write-the-sigma-rule-both-routes-25-min">Step 6 — Write
+the Sigma rule (both routes, ≈25 min)</h3>
+<p>The rule detects <strong>T1105 Ingress Tool Transfer</strong> in Zeek
+HTTP logs. The detection requirement is:</p>
+<blockquote>
+<p>Alert when a host receives a Windows executable (Zeek MIME type
+application/x-dosexec) over HTTP from a server that the request names by
+a bare IPv4 address in the Host header, with or without a port. Do not
+alert when the responding server is internal (10.0.0.0/8).</p>
+</blockquote>
+<p>Write <code>lab05_rule.yml</code> with <code>title</code>,
+<code>id</code> (a new UUID:
+<code>python3 -c 'import uuid; print(uuid.uuid4())'</code>),
+<code>status: test</code>, <code>description</code>,
+<code>references</code>, <code>author</code>, <code>date</code>,
+<code>tags</code> (the ATT&amp;CK tactic and technique),
+<code>logsource</code> (<code>product: zeek</code>,
+<code>service: http</code>), <code>detection</code>,
+<code>falsepositives</code> and <code>level</code>. Use Zeek field names
+(<code>host</code>, <code>resp_mime_types</code>,
+<code>id.resp_h</code>). The modifiers you need are in the notes,
+section 7. Then check and convert it:</p>
+<pre class="bash"><code>sigma check lab05_rule.yml
+sigma convert -t splunk --without-pipeline lab05_rule.yml</code></pre>
+<p>Expected: <code>sigma check</code> reports the rule without errors
+(it may print style suggestions; read them), and
+<code>sigma convert</code> prints one Splunk search, such as
+<code>&lt;field&gt;=&lt;value&gt; ...</code>. If conversion fails, paste
+the error and explain it. Evidence-pack learners without sigma-cli write
+the rule and explain how each part of the detection maps to the
+requirement.</p>
+<h3
+id="step-7--validate-the-rule-against-the-test-set-both-routes-25-min">Step
+7 — Validate the rule against the test set (both routes, ≈25 min)</h3>
+<p><code>lab05_sigma_samples.json</code> holds Zeek-style HTTP events,
+each with a <code>sample</code> ID. <strong>Before</strong> you test
+anything, fill the expected column of a test table from the requirement
+alone:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Sample</th>
+<th>host</th>
+<th>id.resp_h</th>
+<th>resp_mime_types</th>
+<th>Expected (match / no match) and why</th>
+<th>Actual</th>
+<th>Agree?</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>&lt;sample ID&gt;</code></td>
+<td><code>&lt;host&gt;</code></td>
+<td><code>&lt;address&gt;</code></td>
+<td><code>&lt;types&gt;</code></td>
+<td><code>&lt;your decision&gt;</code></td>
+<td><code>&lt;result&gt;</code></td>
+<td><code>&lt;yes / no&gt;</code></td>
+</tr>
+</tbody>
+</table></div>
+<pre class="bash"><code>jq -r &#39;.samples[] | [.sample, .host, .&quot;id.resp_h&quot;, (.resp_mime_types | join(&quot;,&quot;)), .uri] | @tsv&#39; lab05_sigma_samples.json</code></pre>
+<p>Expected:
+<code>&lt;sample ID&gt; &lt;host&gt; &lt;address&gt; &lt;mime types&gt; &lt;uri&gt;</code>
+rows. Then express your rule's logic as a <code>jq</code> condition and
+run it, so that the Actual column comes from your rule, not from your
+expectations. This example is a deliberately naive rule, matching on the
+file name instead of the content; replace the condition with your
+own:</p>
+<pre class="bash"><code>jq -r &#39;.samples[] | select(.uri | endswith(&quot;.exe&quot;)) | .sample&#39; lab05_sigma_samples.json</code></pre>
+<p>Expected: one <code>&lt;sample ID&gt;</code> per line for every
+sample the condition matches. Compare with your Expected column; explain
+every disagreement, fix your rule (or the condition that mirrors it) and
+rerun until they agree. Tool-route learners with a Splunk instance may
+instead upload the samples (one JSON event per line) and run the
+converted search; say which method you used.</p>
+<h3 id="analysis-questions-graded">Analysis questions (graded)</h3>
+<p>Answer each question with the values <strong>and</strong> the
+commands that produced them. A correct value without its command or
+working earns half the points for that question.</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>ID</th>
+<th>Question</th>
+<th>Builds on</th>
+<th>Objective</th>
+<th>Points</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>N1</td>
+<td>Describe the capture or log set: hash check (tool route), time span,
+number of connections, main protocols and services, and the busiest
+internal hosts.</td>
+<td>Steps 1–3 or P0–P1</td>
+<td>O5.1</td>
+<td>10</td>
+</tr>
+<tr class="even">
+<td>N2</td>
+<td>Build an indicator table with at least eight indicators covering IP
+addresses, domains, URLs, user agents and file hashes, each with the log
+and command it came from and its context. Defang them.</td>
+<td>Step 4 or P2–P4</td>
+<td>O5.1</td>
+<td>20</td>
+</tr>
+<tr class="odd">
+<td>N3</td>
+<td>List every pair with at least 10 connections that the timing method
+marks as periodic, with connections, interval and jitter.</td>
+<td>Step 5 or P5</td>
+<td>O5.2</td>
+<td>15</td>
+</tr>
+<tr class="even">
+<td>N4</td>
+<td>For each periodic pair (or group of pairs to the same destination),
+decide: beacon or benign periodic traffic. Justify each decision with at
+least three features from timing, size, destination and protocol, and
+map the beacon to an ATT&amp;CK v19 technique.</td>
+<td>Step 5 or P5–P6</td>
+<td>O5.2</td>
+<td>20</td>
+</tr>
+<tr class="odd">
+<td>S1</td>
+<td>Your Sigma rule (full YAML) for the requirement, with the
+<code>sigma check</code> and <code>sigma convert</code> output, or,
+without sigma-cli, an explanation of each detection element.</td>
+<td>Step 6</td>
+<td>O5.3</td>
+<td>15</td>
+</tr>
+<tr class="even">
+<td>S2</td>
+<td>Your completed test table for every sample, the command that
+produced the Actual column, and an explanation of every disagreement you
+found and fixed.</td>
+<td>Step 7</td>
+<td>O5.3</td>
+<td>20</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="troubleshooting">Troubleshooting</h3>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Symptom</th>
+<th>Likely cause</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>zeek</code> reports bad checksums or writes almost no
+logs</td>
+<td>Checksum offloading in the capture</td>
+<td>Keep <code>-C</code> on the command line</td>
+</tr>
+<tr class="even">
+<td>No <code>files.log</code> hashes</td>
+<td>The hash script was not loaded</td>
+<td>Add <code>frameworks/files/hash-all-files</code> to the
+<code>zeek</code> command</td>
+</tr>
+<tr class="odd">
+<td><code>zeek-cut: command not found</code></td>
+<td>Zeek's <code>bin</code> directory is not on the PATH</td>
+<td>Use the full path, or the <code>zcut</code> function from the pack
+section</td>
+</tr>
+<tr class="even">
+<td><code>sigma: command not found</code> after
+<code>pip install</code></td>
+<td>The user scripts directory is not on the PATH</td>
+<td>Use <code>python3 -m sigma</code> or install with
+<code>pipx</code></td>
+</tr>
+<tr class="odd">
+<td><code>sigma convert</code> asks for a processing pipeline</td>
+<td>The backend expects one</td>
+<td>Use <code>--without-pipeline</code> as shown, or choose one from
+<code>sigma list pipelines</code>, and say which</td>
+</tr>
+<tr class="even">
+<td>The timing loop prints nothing</td>
+<td>No external pair reaches 10 connections</td>
+<td>Report that no pair qualifies, with the content of
+<code>pairs.txt</code> and the command that made it</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="no-tools-use-the-evidence-pack">No tools? Use the evidence
+pack</h2>
+<p>The pack is two hours of Zeek logs from the user network of the
+fictional Gulf Meridian Bank, in Zeek's tab-separated format with a
+subset of the standard fields: <code>lab05_conn.log</code>,
+<code>lab05_dns.log</code>, <code>lab05_http.log</code> and
+<code>lab05_files.log</code>, plus the Sigma test set
+<code>lab05_sigma_samples.json</code>, all attached to this lesson. The
+logs are what Step 3 would produce from a capture, so on this route you
+start at Step 4. Times are Unix epoch seconds (UTC); internal
+workstations are in 10.20.40.0/24 and the internal DNS server is
+10.20.10.10.</p>
+<p>You need a Bash or zsh shell with <code>awk</code>, <code>sort</code>
+and <code>uniq</code> (macOS and Linux have them; on Windows use WSL or
+Git Bash), and <strong>jq</strong> (<a
+href="https://jqlang.org">https://jqlang.org</a>) for the Sigma test
+set. Without Zeek installed, define this small replacement for
+<code>zeek-cut</code> in your shell first; it prints the named columns
+of a Zeek log:</p>
+<pre class="bash"><code>zcut() { awk -F&#39;\t&#39; -v cols=&quot;$1&quot; &#39;BEGIN { n = split(cols, want, &quot; &quot;) }
+  /^#fields/ { for (i = 2; i &lt;= NF; i++) pos[$i] = i - 1; next } /^#/ { next }
+  { line = &quot;&quot;; for (j = 1; j &lt;= n; j++) line = line (j &gt; 1 ? &quot;\t&quot; : &quot;&quot;) $(pos[want[j]]); print line }&#39; &quot;$2&quot;; }</code></pre>
+<p><strong>P0. Check the files.</strong></p>
+<pre class="bash"><code>head -8 lab05_conn.log
+for f in lab05_conn.log lab05_dns.log lab05_http.log lab05_files.log; do printf &#39;%s\t&#39; &quot;$f&quot;; grep -vc &#39;^#&#39; &quot;$f&quot;; done
+jq &#39;.synthetic, (.samples | length)&#39; lab05_sigma_samples.json</code></pre>
+<p>Expected: the Zeek header (<code>#separator</code>,
+<code>#fields</code>, <code>#types</code> and others), then
+<code>&lt;file&gt; &lt;record count&gt;</code> rows, then
+<code>true</code> and <code>&lt;sample count&gt;</code>.</p>
+<p><strong>P1 (N1). Time span, services and busiest hosts.</strong></p>
+<pre class="bash"><code>zcut &quot;ts&quot; lab05_conn.log | sort -n | sed -n &#39;1p;$p&#39;
+zcut &quot;proto service&quot; lab05_conn.log | sort | uniq -c | sort -rn
+zcut &quot;id.orig_h&quot; lab05_conn.log | sort | uniq -c | sort -rn | head -10</code></pre>
+<p>Expected: the first and last <code>&lt;epoch time&gt;</code> (convert
+them with <code>date -u -r &lt;epoch&gt;</code> on macOS or
+<code>date -u -d @&lt;epoch&gt;</code> on Linux), then
+<code>&lt;count&gt; &lt;proto&gt; &lt;service&gt;</code> rows, then
+<code>&lt;count&gt; &lt;internal host&gt;</code> rows.</p>
+<p><strong>P2 (N2). Destinations and rare DNS names.</strong></p>
+<pre class="bash"><code>zcut &quot;id.orig_h id.resp_h id.resp_p service&quot; lab05_conn.log | sort | uniq -c | sort -rn | head -20
+zcut &quot;query id.orig_h&quot; lab05_dns.log | sort -u | cut -f1 | sort | uniq -c | sort -n
+zcut &quot;query answers TTLs&quot; lab05_dns.log | sort | uniq -c | sort -n</code></pre>
+<p>Expected:
+<code>&lt;count&gt; &lt;orig_h&gt; &lt;resp_h&gt; &lt;resp_p&gt; &lt;service&gt;</code>
+rows; <code>&lt;number of clients&gt; &lt;query&gt;</code> rows, names
+asked by the fewest hosts first;
+<code>&lt;count&gt; &lt;query&gt; &lt;answers&gt; &lt;TTLs&gt;</code>
+rows.</p>
+<p><strong>P3 (N2). Web hosts, user agents and requests.</strong></p>
+<pre class="bash"><code>zcut &quot;host user_agent&quot; lab05_http.log | sort | uniq -c | sort -n
+zcut &quot;ts id.orig_h host uri method status_code resp_mime_types resp_fuids&quot; lab05_http.log | awk -F&#39;\t&#39; &#39;$7 != &quot;(empty)&quot;&#39; | sort -t$&#39;\t&#39; -k3,3 -u</code></pre>
+<p>Expected: <code>&lt;count&gt; &lt;host&gt; &lt;user agent&gt;</code>
+rows, rarest first; then one example row per web host as
+<code>&lt;ts&gt; &lt;orig_h&gt; &lt;host&gt; &lt;uri&gt; &lt;method&gt; &lt;status&gt; &lt;mime types&gt; &lt;file IDs&gt;</code>.</p>
+<p><strong>P4 (N2). Files and hashes.</strong></p>
+<pre class="bash"><code>zcut &quot;ts fuid id.orig_h id.resp_h mime_type seen_bytes sha256&quot; lab05_files.log | awk -F&#39;\t&#39; &#39;$5 != &quot;text/html&quot;&#39; | sort -t$&#39;\t&#39; -k5,5 -k7,7 -u</code></pre>
+<p>Expected: one row per distinct file type and hash as
+<code>&lt;ts&gt; &lt;fuid&gt; &lt;orig_h&gt; &lt;resp_h&gt; &lt;mime type&gt; &lt;bytes&gt; &lt;sha256&gt;</code>.
+Join a <code>fuid</code> back to <code>http.log</code>
+(<code>resp_fuids</code>) to find the URL and user agent that delivered
+the file.</p>
+<p><strong>P5 (N3). Periodic pairs.</strong> Run the Step 5 timing loop
+with <code>zcut "&lt;fields&gt;" lab05_conn.log</code> in place of
+<code>zeek-cut &lt;fields&gt; &lt; conn.log</code>:</p>
+<pre class="bash"><code>zcut &quot;id.orig_h id.resp_h id.resp_p&quot; lab05_conn.log | awk -F&#39;\t&#39; &#39;$2 !~ /^(10|192\.168)\./ &amp;&amp; $2 !~ /^172\.(1[6-9]|2[0-9]|3[01])\./&#39; \
+  | sort | uniq -c | awk &#39;$1 &gt;= 10 { print $2 &quot;\t&quot; $3 &quot;\t&quot; $4 }&#39; &gt; pairs.txt
+while IFS=$&#39;\t&#39; read -r o r p; do
+  zcut &quot;ts id.orig_h id.resp_h id.resp_p&quot; lab05_conn.log \
+    | awk -F&#39;\t&#39; -v o=&quot;$o&quot; -v r=&quot;$r&quot; -v p=&quot;$p&quot; &#39;$2 == o &amp;&amp; $3 == r &amp;&amp; $4 == p { print $1 }&#39; \
+    | sort -n | awk &#39;NR &gt; 1 { print $1 - prev } { prev = $1 }&#39; | sort -n \
+    | awk -v pair=&quot;$o -&gt; $r:$p&quot; &#39;{ a[NR] = $1 } END { m = (NR % 2) ? a[(NR + 1) / 2] : (a[NR / 2] + a[NR / 2 + 1]) / 2;
+        printf &quot;%.0f%%\t%s\tconnections %d\tinterval %.0f\n&quot;, 100 * (a[NR] - a[1]) / (2 * m), pair, NR + 1, m }&#39;
+done &lt; pairs.txt | sort -n</code></pre>
+<p>Expected:
+<code>&lt;jitter&gt;% &lt;orig_h&gt; -&gt; &lt;resp_h&gt;:&lt;resp_p&gt; connections &lt;count&gt; interval &lt;seconds&gt;</code>
+rows, most regular first. Many rows can share one destination: that is a
+finding in itself.</p>
+<p><strong>P6 (N4). The deciding features.</strong> For each periodic
+destination, replace the placeholders and run:</p>
+<pre class="bash"><code>zcut &quot;id.orig_h id.resp_h id.resp_p&quot; lab05_conn.log | awk -F&#39;\t&#39; -v r=&quot;&lt;DEST_IP&gt;&quot; -v p=&quot;&lt;PORT&gt;&quot; &#39;$2 == r &amp;&amp; $3 == p { print $1 }&#39; | sort -u | wc -l
+zcut &quot;id.orig_h id.resp_h orig_bytes resp_bytes&quot; lab05_conn.log | awk -F&#39;\t&#39; -v o=&quot;&lt;HOST&gt;&quot; -v r=&quot;&lt;DEST_IP&gt;&quot; &#39;$1 == o &amp;&amp; $2 == r { print $3 &quot;\t&quot; $4 }&#39; | sort | uniq -c | sort -rn | head
+zcut &quot;query answers&quot; lab05_dns.log | awk -F&#39;\t&#39; -v r=&quot;&lt;DEST_IP&gt;&quot; &#39;index($2, r)&#39; | sort | uniq -c
+zcut &quot;id.orig_h id.resp_h host uri user_agent status_code&quot; lab05_http.log | awk -F&#39;\t&#39; -v r=&quot;&lt;DEST_IP&gt;&quot; &#39;$2 == r&#39; | sort | uniq -c | head</code></pre>
+<p>Expected: <code>&lt;number of internal hosts&gt;</code>;
+<code>&lt;count&gt; &lt;orig_bytes&gt; &lt;resp_bytes&gt;</code> rows;
+<code>&lt;count&gt; &lt;query&gt; &lt;answers&gt;</code> rows;
+<code>&lt;count&gt; &lt;orig_h&gt; &lt;resp_h&gt; &lt;host&gt; &lt;uri&gt; &lt;user agent&gt; &lt;status&gt;</code>
+rows (no rows for TLS traffic). Check also what the beaconing host did
+shortly <strong>before</strong> its first beacon (P3 and P4 rows from
+the same host).</p>
+<p><strong>P7 (S1–S2).</strong> Do Steps 6 and 7 above; they are the
+same on both routes.</p>
+<p><strong>Spreadsheet instead of a shell.</strong> Each
+<code>.log</code> file is tab-separated text: open it in a spreadsheet,
+delete the lines that start with <code>#</code> except
+<code>#fields</code> (remove the word <code>#fields</code> from that
+line so it becomes the header), and use filters and pivot tables. For
+the timing method, filter one host, destination and port, sort by
+<code>ts</code>, add a gap column (<code>=A3-A2</code>), and use
+<code>MEDIAN</code>, <code>MIN</code> and <code>MAX</code> on it.</p>
+<h2 id="checkpoint-questions">Checkpoint questions</h2>
+<p>Answer these in the worksheet, in two to four sentences each.</p>
+<ol type="1">
+<li>Why does the lab run Zeek with <code>-C</code>, and why does it load
+<code>frameworks/files/hash-all-files</code> instead of the default site
+policy?</li>
+<li>A file in <code>http.log</code> was requested as a <code>.txt</code>
+URL but Zeek labels it <code>application/x-dosexec</code>. Which one do
+you believe, and why?</li>
+<li>Where on the Pyramid of Pain do a SHA-256 hash, a domain and a fixed
+user agent sit? Which would you rather detect, and why?</li>
+<li>Why is a low jitter percentage not enough to call traffic a beacon?
+Name the feature in your data that best separated the beacon from the
+benign periodic traffic.</li>
+<li>Why would a beacon with a six-hour interval be invisible in this
+lab, and what data would you need to find it?</li>
+<li>What does <code>resp_bytes</code> tell you about a beacon that
+receives no tasking, and what does an occasional larger response
+suggest?</li>
+<li>Compare <code>cidr: 10.0.0.0/8</code> and
+<code>startswith: '10.'</code> for the internal-server exclusion in your
+rule. When are they equivalent, and when would a string prefix fail
+(think of other private ranges, IPv6, and how the backend compares
+values)?</li>
+<li>Why can a standard Sigma rule not detect beaconing by itself? What
+would you use instead?</li>
+</ol>
+<h2 id="deliverable-checklist">Deliverable checklist</h2>
+<p>Submit the <strong>Lab 05 deliverable</strong> (paste text only; no
+screenshots or file uploads) with:</p>
+<ul>
+<li>The route you used; on the tool route the capture's file name,
+source URL, your <code>sha256sum</code> output and your Wireshark, Zeek
+and sigma-cli versions (<code>tshark --version</code>,
+<code>zeek --version</code>, <code>sigma version</code>).</li>
+<li>N1–N4: each answer with the commands that produced it and their
+output pasted as text.</li>
+<li>S1: the full Sigma rule in YAML, with <code>sigma check</code> and
+<code>sigma convert</code> output (or the explanation, without
+sigma-cli).</li>
+<li>S2: the completed test table, the command behind the Actual column,
+and every disagreement explained.</li>
+<li>Answers to checkpoint questions 1–8.</li>
+<li>Confirmation that you did not look up, resolve, contact or upload
+any address, domain, URL, file or hash from the capture or the pack, and
+that you deleted any exported files.</li>
+</ul>
+<nav class="pn" aria-label="Lessons"><a href="S05-notes.html">← Session 05 notes</a><a href="S06-notes.html">Session 06 notes →</a></nav></main></body></html>

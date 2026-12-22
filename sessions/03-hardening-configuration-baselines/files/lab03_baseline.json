@@ -1,0 +1,65 @@
+{
+  "synthetic": true,
+  "description": "Synthetic Lab 03 pack, part 1 of 2: Gulf Meridian Bank's approved server hardening baseline (fictional) and its exception register. Controls are written in the bank's own words and are informed by CIS Benchmark topics; they are not CIS Benchmark text. banking_mapping and healthcare_mapping name the control area the bank's GRC team maps each control to (healthcare cohorts read the same baseline as Al Noor Health, also fictional). No real system, person or organisation is involved.",
+  "organisation": "Gulf Meridian Bank (fictional); healthcare variant: Al Noor Health (fictional)",
+  "baseline_id": "GMB-SRV-BL v2.1",
+  "approved": "2026-03-15",
+  "owner": "Information Security Office",
+  "exceptions": [
+    {
+      "id": "EXC-2026-009",
+      "host": "GMB-APP-02",
+      "control": "WIN-04",
+      "reason": "Legacy cheque-scanner integration needs SMBv1 until the vendor upgrade",
+      "status": "approved",
+      "approved_by": "Head of IT Infrastructure",
+      "expires": "2026-08-31"
+    },
+    {
+      "id": "EXC-2026-014",
+      "host": "GMB-BLD-01",
+      "control": "LNX-04",
+      "reason": "Container build host: the container runtime needs IPv4 forwarding",
+      "status": "approved",
+      "approved_by": "CISO",
+      "expires": "2027-03-31"
+    },
+    {
+      "id": "EXC-2026-021",
+      "host": "GMB-WEB-02",
+      "control": "LNX-02",
+      "reason": "Vendor support engineers log in with passwords during the migration",
+      "status": "requested",
+      "approved_by": null,
+      "expires": "2026-12-31"
+    }
+  ],
+  "controls": [
+    {"id":"WIN-01","platform":"Windows Server 2022","title":"Minimum password length","check":"net accounts / secedit export: MinimumPasswordLength","expected":"14 or more characters","rule":{"op":"min","value":14},"severity":"High","topic":"Account policies: password","banking_mapping":"UAE IA Standard T5 Access control; CBUAE ISR access-control requirements","healthcare_mapping":"ADHICS Access Control domain"},
+    {"id":"WIN-02","platform":"Windows Server 2022","title":"Account lockout threshold","check":"net accounts / secedit export: LockoutBadCount","expected":"5 or fewer invalid attempts, but not 0","rule":{"op":"range","min":1,"max":5},"severity":"High","topic":"Account policies: lockout","banking_mapping":"UAE IA Standard T5 Access control; CBUAE ISR access-control requirements","healthcare_mapping":"ADHICS Access Control domain"},
+    {"id":"WIN-03","platform":"Windows Server 2022","title":"Password must meet complexity requirements","check":"secedit export: PasswordComplexity","expected":"Enabled (1)","rule":{"op":"eq","value":1},"severity":"Medium","topic":"Account policies: password","banking_mapping":"UAE IA Standard T5 Access control; CBUAE ISR access-control requirements","healthcare_mapping":"ADHICS Access Control domain"},
+    {"id":"WIN-04","platform":"Windows Server 2022","title":"SMBv1 server protocol","check":"Get-SmbServerConfiguration: EnableSMB1Protocol","expected":"Disabled (False)","rule":{"op":"eq","value":false},"severity":"High","topic":"Network services","banking_mapping":"UAE IA Standard T4 Communications; CBUAE ISR network security requirements","healthcare_mapping":"ADHICS Communications domain"},
+    {"id":"WIN-05","platform":"Windows Server 2022","title":"Guest account status","check":"Get-LocalUser -Name Guest: Enabled","expected":"Disabled (False)","rule":{"op":"eq","value":false},"severity":"Medium","topic":"Local accounts","banking_mapping":"UAE IA Standard T5 Access control; CBUAE ISR access-control requirements","healthcare_mapping":"ADHICS Access Control domain"},
+    {"id":"WIN-06","platform":"Windows Server 2022","title":"Audit Logon","check":"auditpol /get /subcategory:\"Logon\"","expected":"Success and Failure","rule":{"op":"eq","value":"Success and Failure"},"severity":"Medium","topic":"Advanced audit policy","banking_mapping":"UAE IA Standard T3 Operations management; CBUAE ISR logging and monitoring requirements","healthcare_mapping":"ADHICS Operations Management domain"},
+    {"id":"WIN-07","platform":"Windows Server 2022","title":"Audit Process Creation","check":"auditpol /get /subcategory:\"Process Creation\"","expected":"Success (or Success and Failure)","rule":{"op":"oneOf","value":["Success","Success and Failure"]},"severity":"Medium","topic":"Advanced audit policy","banking_mapping":"UAE IA Standard T3 Operations management; CBUAE ISR logging and monitoring requirements","healthcare_mapping":"ADHICS Operations Management domain"},
+    {"id":"WIN-08","platform":"Windows Server 2022","title":"Include command line in process creation events","check":"Registry: ...\\Policies\\System\\Audit ProcessCreationIncludeCmdLine_Enabled","expected":"Enabled (1)","rule":{"op":"eq","value":1},"severity":"Medium","topic":"Administrative templates: audit process creation","banking_mapping":"UAE IA Standard T3 Operations management; CBUAE ISR logging and monitoring requirements","healthcare_mapping":"ADHICS Operations Management domain"},
+    {"id":"WIN-09","platform":"Windows Server 2022","title":"Windows Defender Firewall, Domain profile","check":"Get-NetFirewallProfile -Profile Domain: Enabled","expected":"On (True)","rule":{"op":"eq","value":true},"severity":"High","topic":"Host firewall","banking_mapping":"UAE IA Standard T4 Communications; CBUAE ISR network security requirements","healthcare_mapping":"ADHICS Communications domain"},
+    {"id":"WIN-10","platform":"Windows Server 2022","title":"Remote Desktop requires Network Level Authentication","check":"Registry: ...\\WinStations\\RDP-Tcp UserAuthentication","expected":"Enabled (1)","rule":{"op":"eq","value":1},"severity":"High","topic":"Remote Desktop Services","banking_mapping":"UAE IA Standard T5 Access control; CBUAE ISR access-control requirements","healthcare_mapping":"ADHICS Access Control domain"},
+    {"id":"WIN-11","platform":"Windows Server 2022","title":"LAN Manager authentication level","check":"secedit export: LmCompatibilityLevel","expected":"Send NTLMv2 response only; refuse LM and NTLM (5)","rule":{"op":"eq","value":5},"severity":"High","topic":"Security options: network security","banking_mapping":"UAE IA Standard T5 Access control; CBUAE ISR access-control requirements","healthcare_mapping":"ADHICS Access Control domain"},
+    {"id":"WIN-12","platform":"Windows Server 2022","title":"Security event log maximum size","check":"Get-WinEvent -ListLog Security: MaximumSizeInBytes","expected":"196,608 KB (201326592 bytes) or more","rule":{"op":"min","value":201326592},"severity":"Low","topic":"Event log","banking_mapping":"UAE IA Standard T3 Operations management; CBUAE ISR logging and monitoring requirements","healthcare_mapping":"ADHICS Operations Management domain"},
+    {"id":"WIN-13","platform":"Windows Server 2022","title":"Interactive logon: machine inactivity limit","check":"Registry: ...\\Policies\\System InactivityTimeoutSecs","expected":"900 seconds or fewer, but not 0","rule":{"op":"range","min":1,"max":900},"severity":"Low","topic":"Security options: interactive logon","banking_mapping":"UAE IA Standard T5 Access control; CBUAE ISR access-control requirements","healthcare_mapping":"ADHICS Access Control domain"},
+    {"id":"WIN-14","platform":"Windows Server 2022","title":"WinRM service: allow Basic authentication","check":"winrm get winrm/config/service/auth: Basic","expected":"Disabled (false)","rule":{"op":"eq","value":false},"severity":"Medium","topic":"Administrative templates: WinRM service","banking_mapping":"UAE IA Standard T5 Access control; CBUAE ISR access-control requirements","healthcare_mapping":"ADHICS Access Control domain"},
+    {"id":"LNX-01","platform":"Ubuntu 24.04 LTS","title":"SSH root login","check":"sshd -T: permitrootlogin","expected":"no","rule":{"op":"eq","value":"no"},"severity":"High","topic":"SSH server","banking_mapping":"UAE IA Standard T5 Access control; CBUAE ISR access-control requirements","healthcare_mapping":"ADHICS Access Control domain"},
+    {"id":"LNX-02","platform":"Ubuntu 24.04 LTS","title":"SSH password authentication","check":"sshd -T: passwordauthentication","expected":"no (keys only, bank policy)","rule":{"op":"eq","value":"no"},"severity":"Medium","topic":"SSH server","banking_mapping":"UAE IA Standard T5 Access control; CBUAE ISR access-control requirements","healthcare_mapping":"ADHICS Access Control domain"},
+    {"id":"LNX-03","platform":"Ubuntu 24.04 LTS","title":"SSH maximum authentication attempts","check":"sshd -T: maxauthtries","expected":"4 or fewer","rule":{"op":"max","value":4},"severity":"Low","topic":"SSH server","banking_mapping":"UAE IA Standard T5 Access control; CBUAE ISR access-control requirements","healthcare_mapping":"ADHICS Access Control domain"},
+    {"id":"LNX-04","platform":"Ubuntu 24.04 LTS","title":"IPv4 forwarding","check":"sysctl net.ipv4.ip_forward","expected":"0","rule":{"op":"eq","value":0},"severity":"Medium","topic":"Network parameters","banking_mapping":"UAE IA Standard T4 Communications; CBUAE ISR network security requirements","healthcare_mapping":"ADHICS Communications domain"},
+    {"id":"LNX-05","platform":"Ubuntu 24.04 LTS","title":"Address space layout randomisation","check":"sysctl kernel.randomize_va_space","expected":"2","rule":{"op":"eq","value":2},"severity":"Medium","topic":"Process hardening","banking_mapping":"UAE IA Standard T7 Information systems acquisition, development and maintenance; CBUAE ISR secure configuration, patch and vulnerability requirements","healthcare_mapping":"ADHICS systems acquisition, development and maintenance domain"},
+    {"id":"LNX-06","platform":"Ubuntu 24.04 LTS","title":"Host firewall (ufw)","check":"ufw status","expected":"active","rule":{"op":"eq","value":"active"},"severity":"High","topic":"Host firewall","banking_mapping":"UAE IA Standard T4 Communications; CBUAE ISR network security requirements","healthcare_mapping":"ADHICS Communications domain"},
+    {"id":"LNX-07","platform":"Ubuntu 24.04 LTS","title":"auditd enabled at boot","check":"systemctl is-enabled auditd","expected":"enabled","rule":{"op":"eq","value":"enabled"},"severity":"Medium","topic":"Logging and auditing","banking_mapping":"UAE IA Standard T3 Operations management; CBUAE ISR logging and monitoring requirements","healthcare_mapping":"ADHICS Operations Management domain"},
+    {"id":"LNX-08","platform":"Ubuntu 24.04 LTS","title":"Permissions on /etc/shadow","check":"stat -c '%a %U %G' /etc/shadow","expected":"640 or more restrictive","rule":{"op":"modeAtMost","value":"640"},"severity":"Medium","topic":"File permissions","banking_mapping":"UAE IA Standard T5 Access control; CBUAE ISR access-control requirements","healthcare_mapping":"ADHICS Access Control domain"},
+    {"id":"LNX-09","platform":"Ubuntu 24.04 LTS","title":"Automatic security updates","check":"apt-config dump: APT::Periodic::Unattended-Upgrade","expected":"1 (enabled)","rule":{"op":"eq","value":1},"severity":"Medium","topic":"Software updates","banking_mapping":"UAE IA Standard T7 Information systems acquisition, development and maintenance; CBUAE ISR secure configuration, patch and vulnerability requirements","healthcare_mapping":"ADHICS systems acquisition, development and maintenance domain"},
+    {"id":"LNX-10","platform":"Ubuntu 24.04 LTS","title":"Password minimum length (pam_pwquality)","check":"grep minlen /etc/security/pwquality.conf","expected":"14 or more","rule":{"op":"min","value":14},"severity":"Medium","topic":"PAM password quality","banking_mapping":"UAE IA Standard T5 Access control; CBUAE ISR access-control requirements","healthcare_mapping":"ADHICS Access Control domain"},
+    {"id":"LNX-11","platform":"Ubuntu 24.04 LTS","title":"SSH X11 forwarding","check":"sshd -T: x11forwarding","expected":"no","rule":{"op":"eq","value":"no"},"severity":"Low","topic":"SSH server","banking_mapping":"UAE IA Standard T5 Access control; CBUAE ISR access-control requirements","healthcare_mapping":"ADHICS Access Control domain"},
+    {"id":"LNX-12","platform":"Ubuntu 24.04 LTS","title":"Time synchronisation","check":"timedatectl show -p NTPSynchronized","expected":"yes","rule":{"op":"eq","value":"yes"},"severity":"Low","topic":"Time synchronisation","banking_mapping":"UAE IA Standard T3 Operations management; CBUAE ISR logging and monitoring requirements","healthcare_mapping":"ADHICS Operations Management domain"}
+  ]
+}

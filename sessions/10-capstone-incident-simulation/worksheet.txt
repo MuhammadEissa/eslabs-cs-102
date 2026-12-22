@@ -1,0 +1,57 @@
+Capstone — incident simulation: individual incident report
+
+Write this report on your own after the team simulation, by the deadline your instructor sets. You may use your team's investigation log and the capstone evidence, but the analysis and wording must be yours. Copy this template into your answer and fill every field; keep the headings so your instructor can find each answer. Paste searches, commands and their output as text; describe screens in words. No screenshots or file uploads. Write every time in UTC.
+
+Name and team:
+Role or roles you held in the simulation:
+Sector variant (delete one): Banking — Gulf Meridian Bank (CBUAE ISR; PCI DSS v4.0.1 where card data is involved) / Healthcare — Al Noor Health (ADHICS)
+Tools you used (delete those you did not use): Splunk / jq / Zeek logs / spreadsheet / other:
+
+1. EXECUTIVE SUMMARY (at most 200 words, for the CISO and the board; no tool names, addresses or technique IDs)
+Bottom line (two or three sentences):
+What happened, in business terms:
+Is the incident contained? Was customer or patient personal data involved?
+Decisions or support requested (numbered; each with an owner and a date):
+
+2. DETECTION AND TRIAGE
+First alert (source, time UTC, what fired):
+Triage verdict (true positive / benign true positive / false positive) and two pieces of evidence for it (search or command + result):
+Severity, and the incident criterion the evidence met:
+Time (UTC) the incident was declared, and escalation (to whom, when):
+
+3. INVESTIGATION AND TIMELINE
+Scope (hosts, accounts, data and time window affected):
+First affected host (patient zero) and the evidence that shows it:
+Timeline, one line per stage, oldest first:
+<time UTC> · <host or account> · <evidence source and item> · <what happened> · <ATT&CK v19 technique ID>
+1.
+2.
+3.
+4.
+5.
+(add lines as needed)
+Exfiltration: destination, volume and the evidence item for each:
+Persistence and other affected assets you checked for, and the result:
+What you could not determine, and why:
+
+4. CONTAINMENT, ERADICATION AND RECOVERY
+Containment actions (action · the evidence it rests on · business impact · evidence preserved first):
+Eradication actions (persistence and entry points removed; how you know they are gone):
+Recovery actions and how each is verified before return to service:
+One decision you defended (or would defend) to the CISO panel, and the alternative you rejected:
+
+5. EXECUTIVE COMMUNICATION
+Who must be told, by whom and when (internal stakeholders, regulator, customers or patients):
+Two-sentence holding statement for staff:
+Time to detect and time to respond for this incident, each with its definition (start and stop points) and the evidence for both times:
+
+6. CONTROL AND REGULATORY MAPPING
+Three to five control gaps, one per line:
+<gap> · <NIST CSF 2.0 subcategory ID and wording> · <sector requirement: identifier and title from the current text your instructor supplies, or "not found"> · <remediation> · <owner>
+1.
+2.
+3.
+Banking variant: CBUAE ISR, and PCI DSS v4.0.1 if card data is involved. Healthcare variant: ADHICS.
+UAE PDPL: is personal data involved, and does the law's scope article apply or does sector legislation govern the data? (Read the scope article; state anything you could not confirm as "to confirm with Legal and Compliance".)
+
+Confirmation: I worked only on my own lab VMs and the capstone evidence, I did not look up, resolve or contact any address or domain in the evidence, I did not run any command or file from it, and this report is my own work (yes/no):

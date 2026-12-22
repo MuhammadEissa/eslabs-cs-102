@@ -1,0 +1,13 @@
+asset_id,asset_name,healthcare_equivalent,owner,business_service,data_classification,rto_hours,personal_data
+A01,Internet banking portal,Patient portal,Head of Digital Channels,Retail and corporate online banking,Confidential,4,yes
+A02,Core banking system,Electronic health record (EHR) system,Head of Core Systems,"Accounts, deposits and loans",Restricted,2,yes
+A03,Payments gateway,Pharmacy dispensing system,Head of Payments,Domestic and card payments,Restricted,4,yes
+A04,Active Directory domain controllers,Active Directory domain controllers,Head of IT Infrastructure,Identity and logon for all staff,Confidential,8,no
+A05,Corporate email (cloud),Corporate email (cloud),Head of IT Infrastructure,Staff and customer correspondence,Internal,48,yes
+A06,AWS production account,Cloud hosting account,Head of Cloud Operations,Hosting for the payments API,Confidential,8,yes
+A07,Customer statements archive (cloud storage),Medical imaging archive,Head of Operations,Monthly customer statements,Restricted,72,yes
+A08,Finance and operations file server,Clinical and administrative file server,Head of IT Infrastructure,Shared drives for finance and operations,Confidential,24,yes
+A09,SIEM platform,SIEM platform,SOC Manager,Security monitoring and alerting,Internal,24,no
+A10,Staff workstations (fleet),Clinical and administrative workstations,Head of End-User Computing,Daily work for all staff,Internal,72,no
+A11,Public marketing website,Public website,Head of Marketing,Brand and product information,Public,168,no
+A12,Backup platform,Backup platform,Head of IT Infrastructure,Recovery for all production systems,Restricted,24,yes

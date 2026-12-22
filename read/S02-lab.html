@@ -1,0 +1,546 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lab 02 — Hybrid network critique | Cybersecurity 102</title><meta name="description" content="Session 02: Secure Architecture &amp; Zero Trust"><link rel="icon" href="../assets/icon.png"><link rel="stylesheet" href="../assets/read.css"></head><body><div class="bar"><div><a href="../index.html">Cybersecurity 102</a><a href="https://github.com/MuhammadEissa/eslabs-cs-102/blob/main/sessions/02-secure-architecture-zero-trust/lab.md">View on GitHub</a></div></div><main><p class="ses">Session 02: Secure Architecture &amp; Zero Trust</p><h1>Lab 02 — Hybrid network critique</h1><div class="files"><h2>Files for this practice</h2><ul><li><a href="../sessions/02-secure-architecture-zero-trust/files/lab02_network.txt" download>Lab 02 evidence pack: Gulf Meridian Bank network, zones and segmentation policy (synthetic)</a></li><li><a href="../sessions/02-secure-architecture-zero-trust/files/lab02_flows.csv" download>Lab 02 evidence pack: one week of observed firewall flows (synthetic CSV)</a></li></ul></div><h2 id="objectives">Objectives</h2>
+<p>This is a <strong>practice lab</strong>: it is not graded and has no
+deliverable to submit. In 90 minutes you review the fictional Gulf
+Meridian Bank's hybrid network the way an architecture reviewer would:
+read its zones and intended segmentation policy, test a week of observed
+firewall flows against that policy, rate what you find, and propose a
+redesign with a justified control for each change. Your instructor
+reviews the findings with the class at the end, and you can check your
+work against the debrief. The same skills are graded later in the
+course, in the capstone report.</p>
+<p>You work from two files attached to this lesson:
+<code>lab02_network.txt</code> (zones, a text diagram, hosts and the
+segmentation policy with its approved-flow table) and
+<code>lab02_flows.csv</code> (one row per observed flow). The tool route
+uses a spreadsheet and a diagramming tool; the evidence-pack route uses
+the same files with text commands or pen and paper. Each lab's evidence
+pack in this course is an independent synthetic scenario at the same
+fictional bank: host and external addresses are not consistent between
+packs, so do not link incidents across labs.</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>ID</th>
+<th>Objective</th>
+<th>Bloom</th>
+<th>Lab parts</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>O2.1</td>
+<td>Explain the zero trust tenets of NIST SP 800-207 using a hybrid
+enterprise example</td>
+<td>Understand</td>
+<td>Step 7</td>
+</tr>
+<tr class="even">
+<td>O2.2</td>
+<td>Analyse a network diagram to locate segmentation and trust-boundary
+weaknesses</td>
+<td>Analyse</td>
+<td>Steps 1–5</td>
+</tr>
+<tr class="odd">
+<td>O2.3</td>
+<td>Justify control placement for a hybrid on-prem/cloud architecture
+using defence-in-depth</td>
+<td>Evaluate</td>
+<td>Step 6</td>
+</tr>
+</tbody>
+</table></div>
+<p>Mapping: NICE Work Roles DD-WRL-001 Cybersecurity Architecture and
+PD-WRL-001 Defensive Cybersecurity · CySA+ CS0-004 Domain 1.0 Security
+Operations · NIST SP 800-207 · NIST CSF 2.0 PR.AA and PR.IR. The
+concepts behind every step are in the Session 02 notes.</p>
+<h2 id="safety">Safety</h2>
+<blockquote>
+<p><strong>Scope and authorisation</strong></p>
+<ul>
+<li>Both files are synthetic. Gulf Meridian Bank and its systems are
+fictional; internal addresses are private (RFC 1918) and external
+addresses come from ranges reserved for documentation. Do
+<strong>not</strong> scan, ping, resolve or connect to any address in
+the files.</li>
+<li>Do not run network scanners or connect to any real network to
+"check" a finding. Everything you need is in the files.</li>
+<li>At work, network diagrams, firewall rule sets and flow logs are
+confidential: they show an attacker where the paths are. Never paste a
+real organisation's rules into an online tool or a public AI
+service.</li>
+<li>UAE Federal Decree-Law No. 34 of 2021 on Combatting Rumours and
+Cybercrimes criminalises unauthorised access to information systems. The
+provided files are your only scope in this course.</li>
+</ul>
+</blockquote>
+<h2 id="tool-procedure">Tool procedure</h2>
+<p><strong>Time:</strong> 90 minutes (Steps 1–5, the critique: 50
+minutes; Step 6, the redesign: 30 minutes; Step 7, zero trust: 10
+minutes). If you have no spreadsheet, go to the next section; the steps
+are the same.</p>
+<h3 id="environment">Environment</h3>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Spreadsheet</td>
+<td>Excel, LibreOffice Calc or Google Sheets (on synthetic data
+only)</td>
+</tr>
+<tr class="even">
+<td>Diagram</td>
+<td>Any diagramming tool, or text in the style of the diagram in
+<code>lab02_network.txt</code></td>
+</tr>
+<tr class="odd">
+<td>Inputs</td>
+<td><code>lab02_network.txt</code>, <code>lab02_flows.csv</code></td>
+</tr>
+<tr class="even">
+<td>Policy</td>
+<td>Section 4 of <code>lab02_network.txt</code>, repeated below</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="the-banks-segmentation-policy">The bank's segmentation
+policy</h3>
+<p>The bank's Information Security Committee approved three rules and an
+approved-flow table:</p>
+<ul>
+<li><strong>P1 Default deny.</strong> A flow between two different zones
+is allowed only if it matches a row in the approved-flow table (source
+zone and host, destination zone and host, port). <code>*</code> means
+any host in that zone. A rule allowing any port never matches a
+row.</li>
+<li><strong>P2 Encryption.</strong> Every flow between two different
+zones is encrypted in transit.</li>
+<li><strong>P3 Strong authentication.</strong> Every flow into the jump
+host GMB-JMP-01 uses multifactor authentication (MFA).</li>
+<li>Flows inside one zone are outside this policy.</li>
+</ul>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>ID</th>
+<th>Src zone</th>
+<th>Src host</th>
+<th>Dst zone</th>
+<th>Dst host</th>
+<th>Ports</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>A01</td>
+<td>INET</td>
+<td>*</td>
+<td>DMZ</td>
+<td>GMB-WAF-01</td>
+<td>tcp/443</td>
+</tr>
+<tr class="even">
+<td>A02</td>
+<td>INET</td>
+<td>*</td>
+<td>DMZ</td>
+<td>GMB-VPN-01</td>
+<td>tcp/443</td>
+</tr>
+<tr class="odd">
+<td>A03</td>
+<td>INET</td>
+<td>*</td>
+<td>DMZ</td>
+<td>GMB-MTA-01</td>
+<td>tcp/25</td>
+</tr>
+<tr class="even">
+<td>A04</td>
+<td>DMZ</td>
+<td>GMB-WAF-01</td>
+<td>APP</td>
+<td>GMB-APP-01</td>
+<td>tcp/8443</td>
+</tr>
+<tr class="odd">
+<td>A05</td>
+<td>DMZ</td>
+<td>GMB-MTA-01</td>
+<td>APP</td>
+<td>GMB-EXCH-01</td>
+<td>tcp/25</td>
+</tr>
+<tr class="even">
+<td>A06</td>
+<td>DMZ</td>
+<td>GMB-PRX-01</td>
+<td>INET</td>
+<td>*</td>
+<td>tcp/443</td>
+</tr>
+<tr class="odd">
+<td>A07</td>
+<td>USR</td>
+<td>*</td>
+<td>DMZ</td>
+<td>GMB-PRX-01</td>
+<td>tcp/8080</td>
+</tr>
+<tr class="even">
+<td>A08</td>
+<td>USR</td>
+<td>*</td>
+<td>APP</td>
+<td>GMB-APP-01</td>
+<td>tcp/443</td>
+</tr>
+<tr class="odd">
+<td>A09</td>
+<td>USR</td>
+<td>*</td>
+<td>APP</td>
+<td>GMB-EXCH-01</td>
+<td>tcp/443</td>
+</tr>
+<tr class="even">
+<td>A10</td>
+<td>USR</td>
+<td>*</td>
+<td>MGT</td>
+<td>GMB-JMP-01</td>
+<td>tcp/443</td>
+</tr>
+<tr class="odd">
+<td>A11</td>
+<td>APP</td>
+<td>*</td>
+<td>CORE</td>
+<td>GMB-CBS-DB-01</td>
+<td>tcp/1521</td>
+</tr>
+<tr class="even">
+<td>A12</td>
+<td>APP</td>
+<td>GMB-API-01</td>
+<td>CORE</td>
+<td>GMB-CARD-01</td>
+<td>tcp/8443</td>
+</tr>
+<tr class="odd">
+<td>A13</td>
+<td>APP</td>
+<td>GMB-EXCH-01</td>
+<td>DMZ</td>
+<td>GMB-MTA-01</td>
+<td>tcp/25</td>
+</tr>
+<tr class="even">
+<td>A14</td>
+<td>MGT</td>
+<td>GMB-JMP-01</td>
+<td>DMZ</td>
+<td>*</td>
+<td>tcp/22, tcp/3389</td>
+</tr>
+<tr class="odd">
+<td>A15</td>
+<td>MGT</td>
+<td>GMB-JMP-01</td>
+<td>APP</td>
+<td>*</td>
+<td>tcp/22, tcp/3389</td>
+</tr>
+<tr class="even">
+<td>A16</td>
+<td>MGT</td>
+<td>GMB-JMP-01</td>
+<td>CORE</td>
+<td>*</td>
+<td>tcp/22, tcp/3389</td>
+</tr>
+<tr class="odd">
+<td>A17</td>
+<td>MGT</td>
+<td>GMB-JMP-01</td>
+<td>BKP</td>
+<td>*</td>
+<td>tcp/22, tcp/3389</td>
+</tr>
+<tr class="even">
+<td>A18</td>
+<td>MGT</td>
+<td>GMB-JMP-01</td>
+<td>CLD</td>
+<td>*</td>
+<td>tcp/22</td>
+</tr>
+<tr class="odd">
+<td>A19</td>
+<td>*</td>
+<td>*</td>
+<td>MGT</td>
+<td>GMB-SIEM-01</td>
+<td>tcp/9997</td>
+</tr>
+<tr class="even">
+<td>A20</td>
+<td>BKP</td>
+<td>GMB-BKP-01</td>
+<td>APP</td>
+<td>*</td>
+<td>tcp/10000</td>
+</tr>
+<tr class="odd">
+<td>A21</td>
+<td>BKP</td>
+<td>GMB-BKP-01</td>
+<td>CORE</td>
+<td>*</td>
+<td>tcp/10000</td>
+</tr>
+<tr class="even">
+<td>A22</td>
+<td>CLD</td>
+<td>*</td>
+<td>APP</td>
+<td>GMB-API-01</td>
+<td>tcp/443</td>
+</tr>
+<tr class="odd">
+<td>A23</td>
+<td>INET</td>
+<td>*</td>
+<td>CLD</td>
+<td>GMB-CLB-01</td>
+<td>tcp/443</td>
+</tr>
+<tr class="even">
+<td>A24</td>
+<td>VND</td>
+<td>*</td>
+<td>MGT</td>
+<td>GMB-JMP-01</td>
+<td>tcp/443</td>
+</tr>
+</tbody>
+</table></div>
+<p>A host written as an address range in the flows (for example a /24
+inside the zone) is "any host in the zone" for matching purposes only
+when the approved row says <code>*</code>.</p>
+<h3 id="step-1--read-the-architecture-10-min">Step 1 — Read the
+architecture (≈10 min)</h3>
+<p>Read <code>lab02_network.txt</code> sections 1–4. For each zone, note
+what it holds and how sensitive it is (low, medium, high, highest), and
+mark on the diagram every line where trust changes, including the
+supplier and cloud connections.</p>
+<p>Expected: a zone table in the form
+<code>&lt;zone code&gt; · &lt;what it holds&gt; · &lt;sensitivity&gt;</code>,
+and a list of trust boundaries in the form
+<code>&lt;zone&gt; | &lt;zone&gt; · &lt;enforcement point&gt;</code>.</p>
+<h3 id="step-2--load-and-classify-the-flows-10-min">Step 2 — Load and
+classify the flows (≈10 min)</h3>
+<p>Open <code>lab02_flows.csv</code> in the spreadsheet (it has a header
+row; the last column may contain commas inside quotes, which
+spreadsheets handle). Add a column <code>scope</code> with
+<code>cross</code> when <code>src_zone</code> differs from
+<code>dst_zone</code> and <code>same</code> otherwise; in Excel or Calc:
+<code>=IF(B2=E2,"same","cross")</code>. Then build a pivot table: rows
+<code>src_zone</code>, columns <code>dst_zone</code>, values count of
+<code>flow_id</code>, filtered to <code>cross</code>.</p>
+<p>Expected: <code>&lt;total flows&gt;</code> rows of data, a count of
+<code>&lt;cross-zone flows&gt;</code> and
+<code>&lt;same-zone flows&gt;</code>, and a zone-to-zone matrix whose
+cells are <code>&lt;count&gt;</code>. The matrix is your first picture
+of which zones talk to which.</p>
+<h3
+id="step-3--test-every-cross-zone-flow-against-the-policy-20-min">Step 3
+— Test every cross-zone flow against the policy (≈20 min)</h3>
+<p>Add three columns, <code>P1</code>, <code>P2</code>, <code>P3</code>,
+and fill them for every cross-zone flow:</p>
+<ol type="1">
+<li><strong>P1:</strong> find an approved row with the same source zone,
+a matching source host (or <code>*</code>), the same destination zone, a
+matching destination host (or <code>*</code>) and the flow's port and
+protocol. Sorting by <code>dst_zone</code> and then
+<code>dst_host</code> makes this quick. No matching row: mark
+<code>P1</code>.</li>
+<li><strong>P2:</strong> <code>encrypted</code> is not <code>yes</code>:
+mark <code>P2</code>.</li>
+<li><strong>P3:</strong> <code>dst_host</code> is GMB-JMP-01 and
+<code>mfa</code> is not <code>yes</code>: mark <code>P3</code>.</li>
+</ol>
+<p>Expected: a findings list in the form
+<code>&lt;flow ID&gt; · &lt;rules broken&gt; · &lt;src_zone&gt; -&gt; &lt;dst_zone&gt; · &lt;dst_port&gt; · &lt;business purpose&gt;</code>,
+and a count per rule in the form
+<code>P1 &lt;count&gt; · P2 &lt;count&gt; · P3 &lt;count&gt;</code>.
+Some flows break more than one rule.</p>
+<h3 id="step-4--name-the-weakness-and-rate-each-finding-7-min">Step 4 —
+Name the weakness and rate each finding (≈7 min)</h3>
+<p>For each finding, name the weakness pattern (notes section 2: tier
+skipping, administrative protocol from a user network, cleartext across
+a boundary, "any" port, direct supplier path, cloud workload reaching
+the data tier, internet-exposed administration, MFA exemption, egress
+from servers) and rate it: <strong>exposure</strong> (who can use this
+path: internet, supplier, every user, one host) and
+<strong>sensitivity</strong> of the destination (from Step 1). Combine
+them as High, Medium or Low, and write one sentence on what an attacker
+would gain.</p>
+<p>Expected:
+<code>&lt;flow ID&gt; · &lt;pattern&gt; · &lt;exposure&gt; · &lt;destination sensitivity&gt; · &lt;rating&gt; · &lt;attacker gain&gt;</code>,
+then your top five findings in rank order.</p>
+<h3 id="step-5--look-inside-the-zones-3-min">Step 5 — Look inside the
+zones (≈3 min)</h3>
+<p>The policy ignores flows inside one zone. List the same-zone flows
+and, for each, say whether the two endpoints need to talk at all and
+what an attacker on one could do to the other.</p>
+<p>Expected:
+<code>&lt;flow ID&gt; · &lt;zone&gt; · &lt;src&gt; -&gt; &lt;dst&gt;:&lt;port&gt; · &lt;needed? yes/no/unknown&gt; · &lt;risk&gt;</code>.</p>
+<h3 id="step-6--redesign-30-min">Step 6 — Redesign (≈30 min)</h3>
+<p>For each of your top five findings, propose a change that keeps the
+business purpose but moves it to a safe path, and justify the control
+with the five placement questions in notes section 6.</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Finding</th>
+<th>Change (new path or control)</th>
+<th>Threat it stops</th>
+<th>Boundary</th>
+<th>Prevent / detect / correct</th>
+<th>If it fails, the next layer</th>
+<th>Business cost</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>&lt;flow ID&gt;</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<p>Then redraw the affected part of the diagram (tool or text) and list
+the approved-table rows you would add, change or delete, in the form
+<code>&lt;add/change/delete&gt; · &lt;row in the approved-table format&gt; · &lt;reason&gt;</code>.</p>
+<h3 id="step-7--zero-trust-check-10-min">Step 7 — Zero trust check (≈10
+min)</h3>
+<p>Pick three of your changes. For each, name the NIST SP 800-207 tenet
+it advances and which logical component (policy engine, policy
+administrator or policy enforcement point) would carry it in a zero
+trust design.</p>
+<p>Expected:
+<code>&lt;change&gt; · tenet &lt;number&gt;: &lt;short name&gt; · &lt;component&gt; · &lt;one sentence on how&gt;</code>.</p>
+<h2 id="no-tools-use-the-evidence-pack">No tools? Use the evidence
+pack</h2>
+<p>The evidence pack is the two files above.
+<code>lab02_network.txt</code> is plain text: zones (section 1), a
+logical diagram (section 2), hosts with addresses and roles (section 3),
+the policy and approved-flow table (section 4) and a description of the
+flow columns (section 5). <code>lab02_flows.csv</code> has one header
+row and one row per flow with the columns
+<code>flow_id, src_zone, src_host, src_ip, dst_zone, dst_host, dst_ip, dst_port, protocol, encrypted, mfa, sessions_7d, rule_name, business_purpose</code>.
+Only <code>business_purpose</code> can contain commas (inside double
+quotes), so the first thirteen columns split safely on commas.</p>
+<p>You can do the whole lab on paper from a printout. These commands
+(macOS or Linux shell) do the sorting for you. In Windows PowerShell,
+use <code>Import-Csv lab02_flows.csv</code> with
+<code>Where-Object</code> and <code>Format-Table</code>, shown after the
+shell commands.</p>
+<p><strong>E1 (Step 2). Count flows and build the zone matrix as a
+list.</strong></p>
+<pre class="bash"><code>awk -F, &#39;NR &gt; 1 { print ($2 == $5 ? &quot;same&quot; : &quot;cross&quot;) }&#39; lab02_flows.csv | sort | uniq -c
+awk -F, &#39;NR &gt; 1 &amp;&amp; $2 != $5 { print $2 &quot; -&gt; &quot; $5 }&#39; lab02_flows.csv | sort | uniq -c | sort -rn</code></pre>
+<p>Expected: two lines <code>&lt;count&gt; cross</code> and
+<code>&lt;count&gt; same</code>, then
+<code>&lt;count&gt; &lt;src_zone&gt; -&gt; &lt;dst_zone&gt;</code>
+lines, busiest pair first.</p>
+<p><strong>E2 (Step 3). List cross-zone flows grouped by destination,
+ready to compare with the approved table.</strong></p>
+<pre class="bash"><code>awk -F, &#39;NR &gt; 1 &amp;&amp; $2 != $5 { print $5, $6, $8 &quot;/&quot; $9, &quot;&lt;-&quot;, $2, $3, &quot;| enc=&quot; $10, &quot;mfa=&quot; $11, &quot;|&quot;, $1 }&#39; lab02_flows.csv | sort</code></pre>
+<p>Expected: one line per cross-zone flow in the form
+<code>&lt;dst_zone&gt; &lt;dst_host&gt; &lt;port&gt;/&lt;protocol&gt; &lt;- &lt;src_zone&gt; &lt;src_host&gt; | enc=&lt;yes/no&gt; mfa=&lt;yes/no/n/a&gt; | &lt;flow ID&gt;</code>,
+sorted by destination. Walk down the list next to the approved table and
+mark each line P1, P2 and P3 as in Step 3.</p>
+<p><strong>E3 (Step 3). Quick filters for P2 and P3.</strong></p>
+<pre class="bash"><code>awk -F, &#39;NR &gt; 1 &amp;&amp; $2 != $5 &amp;&amp; $10 != &quot;yes&quot; { print $1, $2 &quot; -&gt; &quot; $5, $8 &quot;/&quot; $9 }&#39; lab02_flows.csv
+awk -F, &#39;NR &gt; 1 &amp;&amp; $6 == &quot;GMB-JMP-01&quot; { print $1, $2, $3, &quot;mfa=&quot; $11 }&#39; lab02_flows.csv</code></pre>
+<p>Expected:
+<code>&lt;flow ID&gt; &lt;src_zone&gt; -&gt; &lt;dst_zone&gt; &lt;port&gt;/&lt;protocol&gt;</code>
+lines for unencrypted cross-zone flows, then
+<code>&lt;flow ID&gt; &lt;src_zone&gt; &lt;src_host&gt; mfa=&lt;value&gt;</code>
+lines for every flow into the jump host.</p>
+<p><strong>E4 (Steps 4–5). Everything that reaches the most sensitive
+zone, and the same-zone flows.</strong></p>
+<pre class="bash"><code>awk -F, &#39;NR &gt; 1 &amp;&amp; $5 == &quot;CORE&quot; { print $1, $2, $3, &quot;-&gt;&quot;, $6 &quot;:&quot; $8, &quot;|&quot;, $13 }&#39; lab02_flows.csv
+awk -F, &#39;NR &gt; 1 &amp;&amp; $2 == $5 { print $1, $2, $3, &quot;-&gt;&quot;, $6 &quot;:&quot; $8 }&#39; lab02_flows.csv</code></pre>
+<p>Expected:
+<code>&lt;flow ID&gt; &lt;src_zone&gt; &lt;src_host&gt; -&gt; &lt;dst_host&gt;:&lt;port&gt; | &lt;rule_name&gt;</code>
+lines, then
+<code>&lt;flow ID&gt; &lt;zone&gt; &lt;src_host&gt; -&gt; &lt;dst_host&gt;:&lt;port&gt;</code>
+lines.</p>
+<p><strong>Windows PowerShell equivalents.</strong></p>
+<pre class="powershell"><code>$f = Import-Csv lab02_flows.csv
+$f | Group-Object { if ($_.src_zone -eq $_.dst_zone) { &#39;same&#39; } else { &#39;cross&#39; } } | Select-Object Count, Name
+$f | Where-Object { $_.src_zone -ne $_.dst_zone } | Sort-Object dst_zone, dst_host | Format-Table flow_id, src_zone, src_host, dst_zone, dst_host, dst_port, protocol, encrypted, mfa</code></pre>
+<p>Expected: a <code>Count Name</code> table with the cross and same
+totals, then a table of cross-zone flows sorted by destination.</p>
+<p>Steps 4–7 are the same on both routes: they are judgement, not
+tooling.</p>
+<h2 id="checkpoint-questions">Checkpoint questions</h2>
+<p>Answer these for yourself; your instructor discusses them in the
+debrief.</p>
+<ol type="1">
+<li>Which zones can reach the core banking zone in the observed flows,
+and which of those paths are approved? What does the difference tell
+you?</li>
+<li>Pick one finding that breaks only P1 and one that breaks P1 and P2.
+Which is riskier, and why is "number of rules broken" a poor way to rank
+findings?</li>
+<li>One flow is approved by the policy but you still consider it risky,
+or one finding is a policy violation you would rate Low. Name it and
+argue the case.</li>
+<li>The same-zone flows are outside the policy. Should the policy
+change? What would micro-segmentation add here, and what would it
+cost?</li>
+<li>Two suppliers reach the bank in different ways. Compare the two
+paths using the Target case study and zero trust tenets 3 and 6.</li>
+<li>The cloud analytics workload pulls customer records straight from
+the core database. Using the shared responsibility model, who is
+responsible for securing that path, and what would you change?</li>
+<li>Which of your redesign changes could the SOC monitor, and with which
+log source? (Look ahead to Sessions 04 and 05.)</li>
+</ol>
+<h2 id="deliverable-checklist">Deliverable checklist</h2>
+<p>This lab is practice and is <strong>not graded</strong>: there is
+nothing to submit on the platform. Keep your work for the debrief and
+for the capstone, where you will justify containment and architecture
+decisions to a mock CISO panel. Before the debrief, check that you
+have:</p>
+<ul>
+<li>A zone table with sensitivity, and the list of trust boundaries
+(Step 1).</li>
+<li>Flow counts and the zone-to-zone matrix (Step 2).</li>
+<li>Every cross-zone flow tested against P1, P2 and P3, with the count
+per rule (Step 3).</li>
+<li>Each finding named, rated and ranked, with your top five (Step 4),
+and a view on the same-zone flows (Step 5).</li>
+<li>A redesign table with a five-question justification for each of your
+top five, the redrawn diagram and the approved-table changes (Step
+6).</li>
+<li>Three changes mapped to NIST SP 800-207 tenets and components (Step
+7).</li>
+<li>Answers to checkpoint questions 1–7.</li>
+<li>Confirmation for yourself that you scanned, resolved or contacted
+none of the addresses in the files.</li>
+</ul>
+<nav class="pn" aria-label="Lessons"><a href="S02-notes.html">← Session 02 notes</a><a href="S03-notes.html">Session 03 notes →</a></nav></main></body></html>

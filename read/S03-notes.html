@@ -1,0 +1,870 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Session 03 notes | Cybersecurity 102</title><meta name="description" content="Session 03: Hardening &amp; Configuration Baselines"><link rel="icon" href="../assets/icon.png"><link rel="stylesheet" href="../assets/read.css"></head><body><div class="bar"><div><a href="../index.html">Cybersecurity 102</a><a href="https://github.com/MuhammadEissa/eslabs-cs-102/blob/main/sessions/03-hardening-configuration-baselines/notes.md">View on GitHub</a></div></div><main><p class="ses">Session 03: Hardening &amp; Configuration Baselines</p><h1>Session 03 notes</h1><h2 id="learning-objectives">Learning objectives</h2>
+<p>By the end of the session, the learner will be able to:</p>
+<ul>
+<li><strong>O3.1 — Apply a CIS Benchmark baseline to Windows Server and
+Ubuntu hosts</strong> (Apply).</li>
+<li><strong>O3.2 — Investigate configuration drift by comparing
+assessment output against the approved baseline</strong> (Analyse).</li>
+<li><strong>O3.3 — Identify the endpoint-hardening requirements in CBUAE
+ISR and the UAE IA Standard that a baseline must evidence</strong>
+(Remember).</li>
+</ul>
+<p><strong>Alignment.</strong> NICE Framework Work Role PD-WRL-007
+Vulnerability Analysis · CompTIA CySA+ CS0-004 Domain 2.0 Vulnerability
+Management, used as the reference blueprint (this course is not CySA+
+exam preparation) · NIST CSF 2.0 Protect function, PR.PS-01
+"Configuration management practices are established and applied" (NIST,
+2024) · CIS Benchmarks · UAE IA Standard, CBUAE Information Security
+Regulation and, for the healthcare variant, ADHICS · MITRE ATT&amp;CK
+v19: T1210 Exploitation of Remote Services and T1110 Brute Force, two
+techniques that a hardened configuration makes harder.</p>
+<p><strong>Where this session sits.</strong> In Cybersecurity 101 you
+learned what hardening is: remove what you do not need, change defaults,
+patch, and apply least privilege. This session turns that principle into
+the work a junior vulnerability or compliance analyst actually does. You
+will take an approved baseline, apply it to a Windows Server and an
+Ubuntu host, prove with command output that each setting holds, and then
+read an assessment of a whole server estate to find where it has
+drifted, which exceptions still count, and what the evidence means for a
+regulator. The lab runs on your own two virtual machines, or on a
+synthetic evidence pack from the fictional Gulf Meridian Bank if you
+have no lab.</p>
+<h2 id="1-why-defaults-are-not-a-security-posture">1. Why defaults are
+not a security posture</h2>
+<p>Operating systems ship to work out of the box for as many customers
+as possible. Their defaults favour compatibility and ease of setup, so
+many of them are weaker than a bank or a hospital should accept. A few
+examples you will meet in the lab, each confirmed in the vendor's own
+documentation:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Default</th>
+<th>Where documented</th>
+<th>Why a hardened server changes it</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>OpenSSH <code>PermitRootLogin</code> is
+<code>prohibit-password</code></td>
+<td><code>sshd_config</code> manual page</td>
+<td>Root can still log in with a key; most baselines require
+<code>no</code>, so every administrator logs in as a named user and
+elevates with <code>sudo</code>, which leaves an audit trail</td>
+</tr>
+<tr class="even">
+<td>OpenSSH <code>MaxAuthTries</code> is 6</td>
+<td><code>sshd_config</code> manual page</td>
+<td>Each connection allows six guesses; a lower value slows password
+guessing (ATT&amp;CK T1110) on any host where password logins
+remain</td>
+</tr>
+<tr class="odd">
+<td>Windows 4688 events carry no command line</td>
+<td>Microsoft, 4688 documentation</td>
+<td>"Include command line in process creation events" must be enabled,
+or process hunts like those in Session 04 see only program names</td>
+</tr>
+<tr class="even">
+<td>SMB version 1 present on older Windows releases</td>
+<td>Microsoft security bulletin MS17-010</td>
+<td>The SMBv1 server was the attack surface for the 2017 WannaCry
+outbreak (case study below)</td>
+</tr>
+</tbody>
+</table></div>
+<p>The point is not that vendors are careless. A default is a decision
+made for an unknown customer; a <strong>baseline</strong> is the
+decision your organisation makes for its own risk. Hardening means
+writing that decision down, applying it, and proving it stays
+applied.</p>
+<p>Three ideas carry the rest of the session:</p>
+<ol type="1">
+<li><strong>Attack surface reduction.</strong> Every enabled service,
+protocol, account and remote-access path is something an attacker can
+use. Removing it is cheaper than defending it.</li>
+<li><strong>Evidence over intent.</strong> A policy that says "servers
+are hardened" proves nothing. A command, its output and a date prove one
+setting on one host at one time.</li>
+<li><strong>Configuration decays.</strong> Administrators fix incidents
+at 3 a.m., vendors install agents, images age and exceptions outlive
+their reasons. A baseline that is applied once and never checked is a
+historical document.</li>
+</ol>
+<h2 id="2-baselines-benchmarks-and-where-they-come-from">2. Baselines,
+benchmarks and where they come from</h2>
+<p>A <strong>benchmark</strong> is a published set of configuration
+recommendations for one product. A <strong>baseline</strong> is an
+organisation's approved configuration for a class of systems, usually
+derived from one or more benchmarks and tailored to the organisation's
+needs. You apply and assess baselines; you consult benchmarks to build
+them.</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Source</th>
+<th>Publisher</th>
+<th>What it gives you</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>CIS Benchmarks</td>
+<td>Center for Internet Security</td>
+<td>Prescriptive configuration recommendations for operating systems,
+cloud providers, network devices and server software</td>
+<td>Consensus-based; recommendations are grouped into profiles such as
+Level 1 and Level 2</td>
+</tr>
+<tr class="even">
+<td>Microsoft security baselines</td>
+<td>Microsoft, in the Security Compliance Toolkit</td>
+<td>Recommended Group Policy settings for Windows client and server
+releases, with tools to compare and apply them</td>
+<td>Includes baselines for Windows Server 2016 to 2025</td>
+</tr>
+<tr class="odd">
+<td>Vendor hardening guides</td>
+<td>The product vendor</td>
+<td>Product-specific settings and their side effects</td>
+<td>Often the only source for appliances and applications</td>
+</tr>
+<tr class="even">
+<td>DISA STIGs</td>
+<td>US Defense Information Systems Agency</td>
+<td>Detailed technical checklists</td>
+<td>Widely used outside US defence as a strict reference</td>
+</tr>
+</tbody>
+</table></div>
+<p>CIS describes its Benchmarks as "prescriptive configuration
+recommendations" that "represent the consensus-based effort of
+cybersecurity experts globally" (Center for Internet Security, n.d.-a).
+Its FAQ explains the two common profiles: <strong>Level 1</strong> is a
+base recommendation that can be implemented fairly promptly with limited
+performance impact and is meant to lower the attack surface while
+keeping machines usable; <strong>Level 2</strong> is "defense in depth"
+for environments where security is paramount, and can have an adverse
+effect if implemented without care (Center for Internet Security,
+n.d.-b). A bank usually starts from Level 1 for its whole server estate
+and adds selected Level 2 items for high-value systems.</p>
+<p>Benchmarks are versioned for specific product releases, and
+recommendation numbers change between versions. When you cite a CIS
+recommendation in a deliverable, cite the benchmark name, its version
+and the recommendation number exactly as they appear in the PDF you
+downloaded. Never quote a number from memory or from another version: an
+auditor will check it against the document.</p>
+<p><strong>Tailoring.</strong> No organisation applies a benchmark
+unchanged. A build server needs IP forwarding for containers; a legacy
+integration may need an old protocol for one more quarter. The baseline
+records each decision, and anything that cannot meet the baseline goes
+through an <strong>exception</strong> process with a reason, an owner,
+an approver, an expiry date and, ideally, a compensating control. A
+baseline document typically holds:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Field</th>
+<th>Example (illustrative)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Control ID and title</td>
+<td><code>ACC-07 Minimum password length</code></td>
+</tr>
+<tr class="even">
+<td>Platform</td>
+<td>Windows Server 2022</td>
+</tr>
+<tr class="odd">
+<td>Expected value and how to check it</td>
+<td>14 or more; <code>net accounts</code></td>
+</tr>
+<tr class="even">
+<td>Severity</td>
+<td>High / Medium / Low</td>
+</tr>
+<tr class="odd">
+<td>Source</td>
+<td>Benchmark name, version and recommendation number</td>
+</tr>
+<tr class="even">
+<td>Rationale</td>
+<td>Why the setting matters here</td>
+</tr>
+<tr class="odd">
+<td>Regulatory mapping</td>
+<td>Which requirement area the setting helps evidence</td>
+</tr>
+</tbody>
+</table></div>
+<p>The lab's evidence pack follows this shape. Its controls are written
+in the fictional bank's own words, informed by CIS Benchmark topics, and
+each carries a banking mapping column and a healthcare (ADHICS) mapping
+column.</p>
+<h2 id="3-hardening-windows-server">3. Hardening Windows Server</h2>
+<p>On Windows, most security settings live in <strong>Group
+Policy</strong>. In a domain, Group Policy Objects (GPOs) linked to
+organisational units push settings to every server; on a stand-alone
+server such as your lab VM, the same settings are set through
+<strong>Local Group Policy</strong> (<code>gpedit.msc</code>) and the
+<strong>Local Security Policy</strong> console
+(<code>secpol.msc</code>). Domain policy wins over local policy when
+both set the same item, which is a common source of confusion: a setting
+you changed locally can be overwritten at the next policy refresh.</p>
+<p>The settings in the lab fall into six groups:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Group</th>
+<th>Examples</th>
+<th>Where you set it</th>
+<th>How you check it</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Account policies</td>
+<td>Minimum password length, complexity, lockout threshold</td>
+<td><code>secpol.msc</code> → Account Policies, or
+<code>net accounts</code></td>
+<td><code>net accounts</code>;
+<code>secedit /export /cfg &lt;file&gt;</code></td>
+</tr>
+<tr class="even">
+<td>Audit policy</td>
+<td>Audit Logon (success and failure), Audit Process Creation</td>
+<td>Advanced Audit Policy Configuration, or
+<code>auditpol /set</code></td>
+<td><code>auditpol /get /subcategory:"&lt;name&gt;"</code></td>
+</tr>
+<tr class="odd">
+<td>Process command lines</td>
+<td>Include command line in process creation events</td>
+<td>Administrative Templates → System → Audit Process Creation</td>
+<td>Registry value under <code>...\Policies\System\Audit</code></td>
+</tr>
+<tr class="even">
+<td>Network protocols</td>
+<td>SMBv1 server disabled; LAN Manager authentication level</td>
+<td><code>Set-SmbServerConfiguration</code>; Security Options</td>
+<td><code>Get-SmbServerConfiguration</code>; <code>secedit</code>
+export</td>
+</tr>
+<tr class="odd">
+<td>Remote access</td>
+<td>Remote Desktop requires Network Level Authentication; WinRM Basic
+authentication off</td>
+<td>Remote Desktop settings; Administrative Templates → Windows Remote
+Management</td>
+<td>Registry <code>UserAuthentication</code>;
+<code>winrm get winrm/config/service/auth</code></td>
+</tr>
+<tr class="even">
+<td>Logging capacity and session controls</td>
+<td>Security log maximum size; machine inactivity limit</td>
+<td>Event log properties or <code>wevtutil sl</code>; Security
+Options</td>
+<td><code>Get-WinEvent -ListLog Security</code>; registry</td>
+</tr>
+</tbody>
+</table></div>
+<p>Some settings deserve a sentence of explanation, because an analyst
+must be able to say why they matter:</p>
+<ul>
+<li><strong>Account lockout threshold.</strong> A threshold of 0 means
+"never lock out", which allows unlimited guessing against an account
+(T1110). A very low threshold, however, lets an attacker lock out real
+users on purpose. Baselines therefore set a small, non-zero number,
+typically with a lockout duration.</li>
+<li><strong>Audit Logon and Audit Process Creation.</strong> Without
+them, events 4624, 4625 and 4688 are not written at all, and the hunts
+in Session 04 return nothing. Logging settings are security controls in
+their own right: a server that does not log cannot be investigated.</li>
+<li><strong>LAN Manager authentication level.</strong> This setting
+controls which challenge-response protocols a server accepts. The
+strictest level sends NTLMv2 only and refuses LM and NTLM, older
+protocols that are easier to attack. Raising it can break very old
+clients, so it is tested before it is enforced.</li>
+<li><strong>Network Level Authentication (NLA).</strong> With NLA, a
+Remote Desktop user must authenticate before a full remote session is
+created, which reduces the server resources and code exposed to
+unauthenticated connections.</li>
+<li><strong>SMBv1.</strong> Microsoft's MS17-010 bulletin listed
+disabling SMBv1 as a workaround for the vulnerabilities WannaCry
+exploited (Microsoft, 2017). Modern Windows releases no longer need it;
+when a legacy device does, that is an exception with an expiry date, not
+a permanent setting.</li>
+</ul>
+<p><strong>Microsoft's own tooling.</strong> The Security Compliance
+Toolkit contains Microsoft's recommended baselines and tools to work
+with them. <strong>Policy Analyzer</strong> compares sets of GPOs with
+each other and with the current local policy and registry, and can
+capture a baseline and compare it with a later snapshot to identify
+changes. <strong>LGPO.exe</strong> applies settings from policy files,
+security templates and audit backups to local policy, which is useful
+for servers that are not domain-joined (Microsoft, 2025). Both are free
+downloads; the lab uses built-in commands so that every learner can
+reproduce the steps without extra software.</p>
+<p><strong>Pitfall: configured is not the same as effective.</strong>
+<code>secpol.msc</code> shows the local policy; a domain GPO may
+override it; a registry value may have been set directly by an
+installer. When you collect evidence, prefer commands that report the
+<strong>effective</strong> value the system is using
+(<code>auditpol /get</code>, <code>Get-SmbServerConfiguration</code>,
+<code>net accounts</code>) over the content of a policy file.</p>
+<h2 id="4-hardening-ubuntu-server">4. Hardening Ubuntu Server</h2>
+<p>Linux hardening is mostly configuration files, kernel parameters,
+services and file permissions. On Ubuntu Server the lab touches six
+areas.</p>
+<p><strong>SSH server.</strong> The OpenSSH server reads
+<code>/etc/ssh/sshd_config</code>. Two rules in the manual page matter
+more than any single setting. First, "for each keyword, the first
+obtained value will be used". Second, an <code>Include</code> directive
+pulls in other files at the point where it appears. Ubuntu's default
+<code>sshd_config</code> includes the files in
+<code>/etc/ssh/sshd_config.d/</code> near the top, so a drop-in file
+there is read before the main file's own settings. Put together: a
+drop-in that sets <code>PasswordAuthentication yes</code> beats a
+<code>PasswordAuthentication no</code> line further down in the main
+file, and among drop-ins the one read first wins. Name your baseline
+drop-in so that it sorts first (for example
+<code>01-baseline.conf</code>), and <strong>always verify with the
+effective configuration</strong>:</p>
+<pre class="bash"><code>sudo sshd -T | grep -Ei &#39;^(permitrootlogin|passwordauthentication|maxauthtries|x11forwarding) &#39;</code></pre>
+<p><code>sshd -T</code> prints the configuration the daemon would
+actually use, after all includes and defaults are resolved.
+<code>sudo sshd -t</code> (lower case) only checks the syntax, and you
+run it before every restart so that a typing mistake does not lock you
+out.</p>
+<p><strong>Kernel parameters.</strong> <code>sysctl</code> reads and
+sets kernel parameters. Persistent settings belong in a file under
+<code>/etc/sysctl.d/</code>, loaded with
+<code>sudo sysctl --system</code>. Two parameters appear in the lab:
+<code>net.ipv4.ip_forward</code> (0 means the host does not route
+packets between interfaces, which a server that is not a router or
+container host should not do) and <code>kernel.randomize_va_space</code>
+(2 means full address space layout randomisation, which makes
+memory-corruption exploits less reliable).</p>
+<p><strong>Host firewall.</strong> Ubuntu ships <code>ufw</code>, a
+front end for the kernel firewall. The order of commands matters on a
+remote server: allow SSH <strong>before</strong> you enable the
+firewall, or you will cut off your own session.</p>
+<pre class="bash"><code>sudo ufw allow OpenSSH
+sudo ufw enable
+sudo ufw status verbose</code></pre>
+<p><strong>Audit daemon.</strong> <code>auditd</code> records
+security-relevant kernel events such as changes to sensitive files and
+use of privileged commands. It is not installed by default on every
+Ubuntu image; the baseline requires it installed, enabled at boot and
+running. Check both states, because a service can be running now but
+disabled at boot, or the reverse:</p>
+<pre class="bash"><code>systemctl is-enabled auditd
+systemctl is-active auditd</code></pre>
+<p><strong>File permissions.</strong> Linux permissions are three octal
+digits for owner, group and others. <code>/etc/shadow</code> holds
+password hashes and must never be readable by ordinary users. A baseline
+that says "640 or more restrictive" means: no permission bit may be set
+that 640 does not set. 600 and 640 pass; 644 fails because it adds read
+for others; 660 fails because it adds write for the group. Comparing
+modes as numbers ("644 is bigger than 640") is a common analyst mistake;
+compare them bit by bit.</p>
+<pre class="bash"><code>stat -c &#39;%a %U %G&#39; /etc/shadow</code></pre>
+<p><strong>Updates, password quality and time.</strong>
+<code>unattended-upgrades</code> installs security updates
+automatically; <code>apt-config dump</code> shows whether the periodic
+job is switched on. The <code>pam_pwquality</code> module enforces
+password length and complexity for local accounts, configured in
+<code>/etc/security/pwquality.conf</code>. Time synchronisation matters
+for security more than it seems: every log timeline in Sessions 04 and
+07 depends on clocks that agree. <code>timedatectl</code> reports
+whether the clock is synchronised.</p>
+<h2 id="5-verifying-a-baseline-what-counts-as-evidence">5. Verifying a
+baseline: what counts as evidence</h2>
+<p>Applying a setting is half the job. The other half is proving it, in
+a form someone else can check without logging in to the server. Evidence
+has levels of strength:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Level</th>
+<th>Example</th>
+<th>Strength</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Assertion</td>
+<td>"SSH root login is disabled."</td>
+<td>None on its own</td>
+</tr>
+<tr class="even">
+<td>Configuration file</td>
+<td>A line <code>PermitRootLogin no</code> in
+<code>sshd_config</code></td>
+<td>Weak: another file or a default may override it</td>
+</tr>
+<tr class="odd">
+<td>Effective configuration</td>
+<td><code>sshd -T</code> output showing <code>permitrootlogin no</code>,
+with host name and date</td>
+<td>Good: shows what the service actually uses</td>
+</tr>
+<tr class="even">
+<td>Behaviour test</td>
+<td>An SSH login as root, from your own lab client, is refused</td>
+<td>Strongest, but only where testing is safe and authorised</td>
+</tr>
+</tbody>
+</table></div>
+<p>For each control, a good evidence record has the host, the control
+ID, the exact command, its exact output, the date and time, and who ran
+it. Screenshots are hard to search and easy to misread; paste text. In
+the lab you will produce a <strong>before</strong> and an
+<strong>after</strong> record for each control you apply: the before
+record proves the starting state (and whether the default already met
+the baseline), and the after record proves the change.</p>
+<p>At scale, organisations automate this. Benchmark-aligned scanners and
+agents run the checks and produce reports; the Security Content
+Automation Protocol (SCAP), maintained by NIST, defines formats that let
+tools exchange checklists and results. The lab's evidence pack is the
+kind of output such a run produces: one record per host and control,
+with the parsed value and the raw evidence line.</p>
+<p><strong>Read the evidence line, not just the verdict.</strong> A
+scanner that reports "fail" without the value it saw forces you to rerun
+the check before you can fix anything. A record that says
+<code>maxauthtries 6</code> tells you immediately that the host still
+has the OpenSSH default, which points to the image rather than to a
+person.</p>
+<h2 id="6-configuration-drift-finding-it-and-explaining-it">6.
+Configuration drift: finding it and explaining it</h2>
+<p><strong>Configuration drift</strong> is the difference between a
+system's current configuration and its approved baseline. Investigating
+drift (O3.2) is an analysis task, not a counting task: you compare,
+classify, and then explain.</p>
+<p><strong>Step 1: compare.</strong> For each host and each control that
+applies to its platform, decide whether the actual value meets the
+expected value. Read the rule exactly. "5 or fewer, but not 0" fails on
+0 even though 0 is fewer than 5. "Success (or Success and Failure)"
+passes on both. "640 or more restrictive" is a bitwise comparison, as
+above.</p>
+<p><strong>Step 2: classify each failure.</strong> Not every failure is
+drift.</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Result</th>
+<th>Meaning</th>
+<th>Counts as</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Meets the rule</td>
+<td>Compliant</td>
+<td>Compliant</td>
+</tr>
+<tr class="even">
+<td>Fails, covered by an approved exception that has not expired</td>
+<td>An accepted, documented deviation</td>
+<td>Compliant by exception</td>
+</tr>
+<tr class="odd">
+<td>Fails, exception expired</td>
+<td>The organisation accepted the risk until a date that has passed</td>
+<td>Drift</td>
+</tr>
+<tr class="even">
+<td>Fails, exception requested but not approved</td>
+<td>Nobody has accepted the risk yet</td>
+<td>Drift</td>
+</tr>
+<tr class="odd">
+<td>Fails, no exception</td>
+<td>Unapproved deviation</td>
+<td>Drift</td>
+</tr>
+<tr class="even">
+<td>No value returned</td>
+<td>The check failed or did not run</td>
+<td>Not evidenced: neither compliant nor proven drift; fix the
+check</td>
+</tr>
+</tbody>
+</table></div>
+<p>An expired exception is one of the most common audit findings in
+practice. Exceptions are granted for a reason that should end, such as a
+vendor upgrade or a migration, and the expiry date is the organisation's
+promise to revisit the risk. Treating an expired exception as still
+valid hides drift behind paperwork.</p>
+<p><strong>Step 3: look for patterns.</strong> One host missing one
+setting usually means a person or an installer changed it. The same
+setting missing on <strong>every</strong> host of a platform means the
+baseline was never applied through the mechanism that should apply it:
+the GPO was not linked, or the golden image still carries the default.
+These <strong>systemic</strong> findings have one root cause and one
+fix, and they matter more than their count suggests, because every new
+server built from the same image or policy will inherit them.</p>
+<p><strong>Step 4: prioritise.</strong> Severity in the baseline, the
+role of the host and its exposure decide the order. A disabled host
+firewall on an internet-facing web server comes before a short event log
+on an internal file server, although both are drift. A remote-access
+weakness on an administrator jump server matters because of what the
+jump server can reach.</p>
+<p><strong>Step 5: report with numbers that mean something.</strong> A
+compliance percentage is useful only if its rule is stated: which
+controls were in scope, how exceptions and missing results were counted,
+and how the figure was rounded. Two teams that count "not evidenced"
+differently will report different percentages for the same estate. A
+worked example, with illustrative values:</p>
+<pre class="text"><code>Host EXAMPLE-SRV-07 (12 controls in scope)
+  meets the rule ............ 9
+  compliant by exception .... 1   (exception EX-100, approved, expires after the assessment date)
+  drift ..................... 1   (control NET-03, no exception)
+  not evidenced ............. 1   (control LOG-02, check returned no output)
+  compliance = (9 + 1) / 12 = 83%   (drift and not evidenced both count against it)</code></pre>
+<p><strong>Pitfall: drift caused by the fix.</strong> Emergency changes
+are a major source of drift. An engineer re-enables an old protocol to
+restore a payment integration at night, the incident closes, and nobody
+reverts the change. Good change management links each emergency change
+to a follow-up task to restore the baseline or raise an exception.</p>
+<h2 id="7-configuration-management-as-a-lifecycle">7. Configuration
+management as a lifecycle</h2>
+<p>Hardening is one activity inside <strong>security-focused
+configuration management</strong> (SecCM). NIST SP 800-128 describes
+SecCM as managing and monitoring the configurations of information
+systems "to achieve adequate security and minimize organizational risk
+while supporting the desired business functionality and services"
+(Johnson et al., 2011/2019). In practice the lifecycle has four
+parts:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Activity</th>
+<th>Questions it answers</th>
+<th>Artefacts</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Plan</td>
+<td>Who owns the baseline? Which benchmark and version? Which systems
+are in scope?</td>
+<td>Baseline policy, scope, roles</td>
+</tr>
+<tr class="even">
+<td>Identify and implement</td>
+<td>What exactly is the approved configuration, and how is it
+applied?</td>
+<td>Baseline document, GPOs, images, configuration scripts</td>
+</tr>
+<tr class="odd">
+<td>Control changes</td>
+<td>How are changes approved, tested and recorded?</td>
+<td>Change records, exception register</td>
+</tr>
+<tr class="even">
+<td>Monitor</td>
+<td>Does every system still match? What drifted and why?</td>
+<td>Assessment results, drift reports, remediation tickets</td>
+</tr>
+</tbody>
+</table></div>
+<p>NIST CSF 2.0 places this under the Protect function as PR.PS-01,
+"Configuration management practices are established and applied" (NIST,
+2024). The framework's implementation examples for this subcategory
+include maintaining hardened baselines, reviewing default settings, and
+monitoring for deviations from approved baselines: the three activities
+of this session.</p>
+<p><strong>Golden images and configuration as code.</strong> The most
+reliable way to keep a baseline is to build it in: a hardened server
+image, a GPO linked to the right organisational unit, or a
+configuration-management script that sets every value and reports any
+change. Then a new server starts compliant, and drift is the exception
+that monitoring catches, not the normal state.</p>
+<h2 id="8-what-a-baseline-must-evidence-for-regulators">8. What a
+baseline must evidence for regulators</h2>
+<p>Objective O3.3 asks you to recognise which hardening requirements a
+UAE bank or hospital must be able to evidence, and in which part of each
+framework they sit. This course names the frameworks and their control
+areas; <strong>it does not quote clause numbers</strong>. Clause
+numbering differs between versions, and the authoritative text is the
+version your organisation is regulated against. When you write a mapping
+at work, take every clause ID from the current official document and
+cite its version.</p>
+<p><strong>UAE Information Assurance Standard.</strong> The UAE IA
+Standard (also called the UAE IA Regulation) groups its controls into
+management families M1 to M6 and technical families T1 to T9 (Dionach,
+2015). The technical families most relevant to server hardening are:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Family</th>
+<th>Name</th>
+<th>Hardening evidence it typically draws on</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>T3</td>
+<td>Operations management</td>
+<td>Logging and monitoring settings, protection against malicious code,
+change management</td>
+</tr>
+<tr class="even">
+<td>T4</td>
+<td>Communications</td>
+<td>Network services, protocols and host firewalls</td>
+</tr>
+<tr class="odd">
+<td>T5</td>
+<td>Access control</td>
+<td>Password and lockout policy, privileged access, remote access</td>
+</tr>
+<tr class="even">
+<td>T7</td>
+<td>Information systems acquisition, development and maintenance</td>
+<td>Secure configuration of systems (for example memory protections such
+as ASLR), technical vulnerability and patch management</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>CBUAE Information Security Regulation.</strong> Banks
+licensed by the Central Bank of the UAE must also meet the CBUAE's
+information security requirements. For a hardening baseline, examiners
+look for evidence in the same areas: access control, logging and
+monitoring, network security, and patch and vulnerability management.
+Map each baseline control to the CBUAE requirement your bank's
+compliance team has identified, using the current regulation text.</p>
+<p><strong>ADHICS (healthcare variant).</strong> Healthcare entities in
+Abu Dhabi follow the Abu Dhabi Healthcare Information and Cyber Security
+Standard issued by the Department of Health. A hospital's server
+baseline maps to its access control, operations management,
+communications and systems acquisition, development and maintenance
+domains in the same way. The lab's <code>healthcare_mapping</code>
+column lets a healthcare cohort run the exercise as the fictional Al
+Noor Health.</p>
+<p><strong>PCI DSS v4.0.1.</strong> Where a bank stores, processes or
+transmits card data, PCI DSS Requirement 2 asks for secure
+configurations of all system components, including documented
+configuration standards consistent with industry-accepted hardening
+standards or vendor recommendations.</p>
+<p>Across all four, the evidence an examiner expects is remarkably
+similar:</p>
+<ol type="1">
+<li>An <strong>approved baseline</strong> for each platform, with an
+owner, a version and an approval date.</li>
+<li><strong>Proof of application</strong>: assessment results per host,
+with dates.</li>
+<li>A <strong>drift process</strong>: how deviations are found, tracked
+and fixed, with timescales.</li>
+<li>An <strong>exception register</strong>: reasons, approvers, expiry
+dates and compensating controls.</li>
+<li><strong>Change records</strong> that explain configuration
+changes.</li>
+</ol>
+<p>A baseline without assessment results is a policy, not evidence. An
+assessment without an exception register cannot distinguish accepted
+risk from failure.</p>
+<h2 id="case-study">Case study</h2>
+<p><strong>WannaCry and the NHS in England (National Audit Office,
+2017).</strong> On Friday 12 May 2017, the WannaCry ransomware was
+released worldwide. In its investigation, the UK National Audit Office
+(NAO) describes it as the largest cyber attack to affect the NHS in
+England. NHS England identified at least 81 of 236 hospital trusts as
+affected, plus 603 primary care and other NHS organisations, including
+595 GP practices. It recorded 6,912 cancelled appointments and estimated
+that over 19,000 appointments would have been cancelled in total
+(National Audit Office, 2017).</p>
+<p>WannaCry spread between computers by exploiting a flaw in the Windows
+SMBv1 server. Microsoft had published security bulletin MS17-010 on 14
+March 2017, two months earlier. The bulletin rated the update Critical
+and explained that the most severe of the vulnerabilities could allow
+remote code execution if an attacker sent specially crafted messages to
+an SMBv1 server; among its workarounds it listed disabling SMBv1
+(Microsoft, 2017). MITRE ATT&amp;CK records WannaCry under <strong>T1210
+Exploitation of Remote Services</strong>: it "uses an exploit in SMBv1
+to spread itself to other remote systems on a network" (MITRE,
+n.d.-b).</p>
+<p>The NAO found that the infected organisations had "unpatched, or
+unsupported Windows operating systems". It also found that managing
+internet-facing firewalls "would have guarded organisations against
+infection", whether or not systems had been patched. It noted that the
+Department of Health had been warned about cyber risks a year before the
+attack (National Audit Office, 2017).</p>
+<p><strong>Lessons for hardening and configuration
+management:</strong></p>
+<ol type="1">
+<li><strong>A baseline is layered.</strong> Patching, disabling an
+unneeded legacy protocol and filtering exposed ports each addressed the
+same risk. Organisations that had any one of them in place had a
+defence; those with none did not.</li>
+<li><strong>Legacy settings need owners and dates.</strong> SMBv1
+survives where some old device or application still needs it. That is a
+legitimate exception only while it is documented, approved and
+time-limited, with compensating controls such as network
+segmentation.</li>
+<li><strong>Evidence must exist before the incident.</strong> After an
+outbreak, every organisation is asked which of its hosts had the patch,
+the protocol disabled and the firewall rule in place. An estate with
+current assessment results can answer in hours; one without them must
+find out the hard way.</li>
+<li><strong>Healthcare is a target and a regulated sector.</strong> Abu
+Dhabi's ADHICS exists because health services depend on IT that must
+stay available. The same lessons apply to a UAE hospital as to an NHS
+trust.</li>
+</ol>
+<p><strong>Discussion.</strong> Your assessment shows that one Windows
+file server still has SMBv1 enabled under an exception that expired last
+month, and the application owner says the legacy scanner "still needs
+it". Which documents do you check, who must decide, and what
+compensating controls would you ask for while a decision is made?</p>
+<h2 id="key-terms">Key terms</h2>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Term</th>
+<th>Definition</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Benchmark</td>
+<td>A published set of configuration recommendations for one product and
+version, such as a CIS Benchmark</td>
+</tr>
+<tr class="even">
+<td>Baseline</td>
+<td>An organisation's approved configuration for a class of systems,
+usually derived from benchmarks and tailored</td>
+</tr>
+<tr class="odd">
+<td>Hardening</td>
+<td>Reducing attack surface by removing unneeded functions and setting
+secure values</td>
+</tr>
+<tr class="even">
+<td>Level 1 / Level 2 profile</td>
+<td>CIS profiles: a practical base with limited impact / defence in
+depth for high-security environments</td>
+</tr>
+<tr class="odd">
+<td>Group Policy Object (GPO)</td>
+<td>A set of Windows policy settings applied to computers or users, in a
+domain or locally</td>
+</tr>
+<tr class="even">
+<td>Effective configuration</td>
+<td>The values a system actually uses after all policies, includes and
+defaults are resolved</td>
+</tr>
+<tr class="odd">
+<td>Configuration drift</td>
+<td>Any difference between a system's current configuration and its
+approved baseline</td>
+</tr>
+<tr class="even">
+<td>Systemic drift</td>
+<td>Drift of the same control on every host of a platform, pointing to
+one root cause in the image or policy</td>
+</tr>
+<tr class="odd">
+<td>Exception</td>
+<td>A documented, approved and time-limited deviation from the baseline,
+with an owner and ideally a compensating control</td>
+</tr>
+<tr class="even">
+<td>Not evidenced</td>
+<td>A control whose check returned no value; neither compliant nor
+proven drift</td>
+</tr>
+<tr class="odd">
+<td>Compensating control</td>
+<td>A different control that reduces the same risk while the baseline
+cannot be met</td>
+</tr>
+<tr class="even">
+<td>Security-focused configuration management (SecCM)</td>
+<td>Planning, implementing, controlling and monitoring configurations to
+manage security risk (NIST SP 800-128)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>Vendor defaults are chosen for compatibility; a baseline records
+your organisation's own decision and is applied, verified and
+monitored.</li>
+<li>CIS Benchmarks and Microsoft security baselines are the main public
+sources; cite benchmark name, version and recommendation number exactly,
+never from memory.</li>
+<li>On Windows, set policy with Group Policy or local policy and verify
+the effective value with <code>net accounts</code>,
+<code>auditpol</code>, <code>Get-SmbServerConfiguration</code> and
+registry queries.</li>
+<li>On Ubuntu, remember that <code>sshd</code> uses the first value it
+reads and that drop-ins come first; verify with <code>sshd -T</code>,
+<code>sysctl</code>, <code>ufw status</code>, <code>systemctl</code> and
+<code>stat</code>.</li>
+<li>Evidence is the command, its output, the host and the date; a
+configuration file alone is weak evidence.</li>
+<li>Drift analysis compares, classifies (exceptions, expired exceptions,
+missing results), finds patterns (systemic versus single-host) and
+prioritises by severity and exposure.</li>
+<li>A compliance percentage means nothing without its counting
+rule.</li>
+<li>UAE IA technical families T3, T4, T5 and T7, CBUAE's information
+security requirements, ADHICS for healthcare and PCI DSS Requirement 2
+all expect the same evidence: an approved baseline, assessment results,
+a drift process, an exception register and change records.</li>
+</ul>
+<h2 id="references">References</h2>
+<p>Center for Internet Security. (n.d.-a). <em>CIS Benchmarks</em>.
+Retrieved October 13, 2026, from <a
+href="https://www.cisecurity.org/cis-benchmarks">https://www.cisecurity.org/cis-benchmarks</a></p>
+<p>Center for Internet Security. (n.d.-b). <em>CIS Benchmarks FAQ</em>.
+Retrieved October 13, 2026, from <a
+href="https://www.cisecurity.org/cis-benchmarks/cis-benchmarks-faq">https://www.cisecurity.org/cis-benchmarks/cis-benchmarks-faq</a></p>
+<p>CompTIA. (n.d.). <em>CompTIA Cybersecurity Analyst (CySA+) V4</em>.
+Retrieved October 13, 2026, from <a
+href="https://www.comptia.org/en-us/certifications/cybersecurity-analyst/v4/">https://www.comptia.org/en-us/certifications/cybersecurity-analyst/v4/</a></p>
+<p>Dionach. (2015, October 18). <em>NESA UAE Information Assurance
+Standards</em>. Retrieved October 13, 2026, from <a
+href="https://dionach.com/nesa-uae-information-assurance-standards/">https://dionach.com/nesa-uae-information-assurance-standards/</a></p>
+<p>Johnson, L., Dempsey, K., Ross, R., Gupta, S., &amp; Bailey, D.
+(2019). <em>Guide for security-focused configuration management of
+information systems</em> (NIST Special Publication 800-128, includes
+updates as of October 10, 2019). National Institute of Standards and
+Technology. (Original work published 2011). <a
+href="https://csrc.nist.gov/pubs/sp/800/128/upd1/final">https://csrc.nist.gov/pubs/sp/800/128/upd1/final</a></p>
+<p>Microsoft. (2017, March 14). <em>Microsoft security bulletin MS17-010
+— Critical: Security update for Microsoft Windows SMB Server
+(4013389)</em>. Microsoft Learn. Retrieved October 13, 2026, from <a
+href="https://learn.microsoft.com/en-us/security-updates/securitybulletins/2017/ms17-010">https://learn.microsoft.com/en-us/security-updates/securitybulletins/2017/ms17-010</a></p>
+<p>Microsoft. (2022). <em>4688(S): A new process has been created</em>.
+Microsoft Learn. Retrieved October 13, 2026, from <a
+href="https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4688">https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4688</a></p>
+<p>Microsoft. (2025). <em>Microsoft Security Compliance Toolkit
+guide</em>. Microsoft Learn. Retrieved October 13, 2026, from <a
+href="https://learn.microsoft.com/en-us/windows/security/operating-system-security/device-management/windows-security-configuration-framework/security-compliance-toolkit-10">https://learn.microsoft.com/en-us/windows/security/operating-system-security/device-management/windows-security-configuration-framework/security-compliance-toolkit-10</a></p>
+<p>MITRE. (n.d.-a). <em>Brute force (T1110)</em>. MITRE ATT&amp;CK v19.
+Retrieved October 13, 2026, from <a
+href="https://attack.mitre.org/techniques/T1110/">https://attack.mitre.org/techniques/T1110/</a></p>
+<p>MITRE. (n.d.-b). <em>Exploitation of remote services (T1210)</em>.
+MITRE ATT&amp;CK v19. Retrieved October 13, 2026, from <a
+href="https://attack.mitre.org/techniques/T1210/">https://attack.mitre.org/techniques/T1210/</a></p>
+<p>National Audit Office. (2017, October 27). <em>Investigation:
+WannaCry cyber attack and the NHS</em> (HC 414, Session 2017–2019).
+Retrieved October 13, 2026, from <a
+href="https://www.nao.org.uk/reports/investigation-wannacry-cyber-attack-and-the-nhs/">https://www.nao.org.uk/reports/investigation-wannacry-cyber-attack-and-the-nhs/</a></p>
+<p>National Institute of Standards and Technology. (2024). <em>The NIST
+Cybersecurity Framework (CSF) 2.0</em> (NIST CSWP 29). <a
+href="https://doi.org/10.6028/NIST.CSWP.29">https://doi.org/10.6028/NIST.CSWP.29</a></p>
+<p>OpenBSD Project. (n.d.). <em>sshd_config — OpenSSH daemon
+configuration file</em> [Manual page]. Retrieved October 13, 2026, from
+<a
+href="https://man.openbsd.org/sshd_config">https://man.openbsd.org/sshd_config</a></p>
+<nav class="pn" aria-label="Lessons"><a href="S02-lab.html">← Lab 02 — Hybrid network critique</a><a href="S03-lab.html">Lab 03 — CIS baselines on Windows Server and Ubuntu →</a></nav></main></body></html>

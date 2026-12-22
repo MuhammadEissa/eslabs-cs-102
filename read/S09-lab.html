@@ -1,0 +1,554 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lab 09 — Risk, mapping and the executive page | Cybersecurity 102</title><meta name="description" content="Session 09: GRC in Practice &amp; Reporting"><link rel="icon" href="../assets/icon.png"><link rel="stylesheet" href="../assets/read.css"></head><body><div class="bar"><div><a href="../index.html">Cybersecurity 102</a><a href="https://github.com/MuhammadEissa/eslabs-cs-102/blob/main/sessions/09-grc-in-practice-reporting/lab.md">View on GitHub</a></div></div><main><p class="ses">Session 09: GRC in Practice &amp; Reporting</p><h1>Lab 09 — Risk, mapping and the executive page</h1><div class="files"><h2>Files for this practice</h2><ul><li><a href="../sessions/09-grc-in-practice-reporting/files/lab09_assets.csv" download>Lab 09 evidence pack: Gulf Meridian Bank asset register, with Al Noor Health equivalents (synthetic)</a></li><li><a href="../sessions/09-grc-in-practice-reporting/files/lab09_findings.csv" download>Lab 09 evidence pack: findings like those you met in earlier labs (synthetic)</a></li><li><a href="../sessions/09-grc-in-practice-reporting/worksheet.txt" download>Worksheet to fill in</a></li></ul></div><h2 id="objectives">Objectives</h2>
+<p>In 90 minutes you turn a findings register like those you met in
+earlier labs into a scored risk register, map the most serious ones to
+NIST CSF 2.0 and to your sector's regulation, compute the SOC's
+detection and response metrics, and write the one-page report the bank's
+board risk committee will read. The data are two CSV files attached to
+this lesson: the bank's asset register and its findings register. There
+is no separate tool environment: the tool route is a spreadsheet
+workflow on the two files, and the evidence-pack route works the same
+files by hand. Both are submitted through the <strong>Lab 09
+deliverable</strong>.</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>ID</th>
+<th>Objective</th>
+<th>Bloom</th>
+<th>Lab parts</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>O9.1</td>
+<td>Conduct a qualitative risk assessment on a scenario asset
+register</td>
+<td>Apply</td>
+<td>Steps 1–4, Q1–Q2</td>
+</tr>
+<tr class="even">
+<td>O9.2</td>
+<td>Map technical findings to NIST CSF 2.0 subcategories and to CBUAE
+ISR / ADHICS / UAE PDPL requirements</td>
+<td>Analyse</td>
+<td>Step 5, Q3</td>
+</tr>
+<tr class="odd">
+<td>O9.3</td>
+<td>Write a one-page executive risk and incident report with metrics
+(MTTD, MTTR)</td>
+<td>Create</td>
+<td>Steps 6–7, Q4–Q5</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Choose your sector.</strong> Your cohort runs this lab either
+as <strong>Gulf Meridian Bank</strong> (banking: CBUAE ISR, with PCI DSS
+where card data is involved) or as <strong>Al Noor Health</strong>
+(healthcare: ADHICS), as your instructor announces. The scores are the
+same for both: each asset in <code>lab09_assets.csv</code> has a
+<code>healthcare_equivalent</code> column naming the matching Al Noor
+Health system, so a healthcare cohort reads "Electronic health record
+(EHR) system" where the bank reads "Core banking system". Only the
+regulatory mapping column in Step 5, and the organisation named in your
+report, change.</p>
+<p>Mapping: NICE Work Role OG-WRL-012 Security Control Assessment ·
+CySA+ CS0-004 Domains 2.0 Vulnerability Management and 4.0 Reporting and
+Communication · NIST CSF 2.0 GV.RM-06, ID.RA-04, ID.RA-05, ID.RA-06,
+ID.AM-05 and GV.OC-03. The concepts behind every step are in the Session
+09 notes.</p>
+<h2 id="safety">Safety</h2>
+<blockquote>
+<p><strong>Scope and handling</strong></p>
+<ul>
+<li>The two files are synthetic: Gulf Meridian Bank and Al Noor Health
+are fictional, and the vulnerability IDs (<code>ESL-VULN-NNN</code>) are
+course IDs, not real CVEs. Work on your own computer.</li>
+<li>Treat the files as you would a real risk register: it is
+confidential in a real organisation. Do not upload them, or your report,
+to online AI services, file converters or public sharing sites.</li>
+<li>When you cite a regulation, use the official text your instructor
+provides or links to (below). Do not copy clause numbers from blogs,
+vendor pages or AI chat answers.</li>
+<li>A real risk register is never shared outside the people who need it.
+If you reuse this lab's method at work, follow your employer's
+classification and approval rules.</li>
+</ul>
+</blockquote>
+<h2 id="tool-procedure">Tool procedure</h2>
+<p><strong>Time:</strong> 90 minutes (Steps 1–4 scoring and ranking: 35
+minutes; Step 5 mapping: 20 minutes; Step 6 metrics: 10 minutes; Step 7
+the executive page: 25 minutes).</p>
+<p>The tool route is a spreadsheet: Microsoft Excel 365 or 2021,
+LibreOffice Calc or Google Sheets. The formulas below use
+<code>XLOOKUP</code>, <code>SWITCH</code> and <code>IF</code>, which
+current versions of all three provide; if yours lacks
+<code>XLOOKUP</code>, use <code>INDEX</code>/<code>MATCH</code>.</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>File</th>
+<th>Holds</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>lab09_assets.csv</code></td>
+<td>The asset register: <code>asset_id</code>, <code>asset_name</code>,
+<code>healthcare_equivalent</code>, <code>owner</code>,
+<code>business_service</code>, <code>data_classification</code>,
+<code>rto_hours</code> (recovery time objective, in hours),
+<code>personal_data</code> (<code>yes</code>/<code>no</code>)</td>
+</tr>
+<tr class="even">
+<td><code>lab09_findings.csv</code></td>
+<td>The findings register: <code>finding_id</code>, <code>title</code>,
+<code>asset_id</code>, <code>source</code> (the review, scan, audit or
+incident record that found it), <code>exposure</code>,
+<code>exploit_status</code>, <code>compensating_control</code>
+(<code>yes</code>/<code>no</code>), <code>status</code>
+(<code>open</code>/<code>closed</code>), and for incidents
+<code>first_activity</code>, <code>detected</code>,
+<code>resolved</code> (UTC timestamps)</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="the-banks-risk-method-apply-it-exactly">The bank's risk method
+(apply it exactly)</h3>
+<p>Gulf Meridian Bank's risk method, approved by its board risk
+committee, is below. Al Noor Health uses the same method. Score every
+finding with it, including closed incidents (their scores show the risk
+the incident exposed). Do not adjust a score by judgement: if you
+disagree with a result, say so in your report, but record the method's
+score.</p>
+<p><strong>Likelihood</strong> (1–5) is the exposure value, plus the
+exploit-status adjustment, plus the compensating-control adjustment,
+then kept between 1 and 5 (a result below 1 counts as 1; above 5 counts
+as 5).</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th><code>exposure</code></th>
+<th>Base likelihood</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>internet</code></td>
+<td>4</td>
+</tr>
+<tr class="even">
+<td><code>internal</code></td>
+<td>3</td>
+</tr>
+<tr class="odd">
+<td><code>restricted</code></td>
+<td>2</td>
+</tr>
+</tbody>
+</table></div>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th><code>exploit_status</code></th>
+<th>Adjustment</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>known-exploited</code></td>
+<td>+1</td>
+</tr>
+<tr class="even">
+<td><code>public-exploit</code></td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td><code>none-known</code></td>
+<td>−1</td>
+</tr>
+</tbody>
+</table></div>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Compensating control</th>
+<th>Adjustment</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>compensating_control</code> = <code>yes</code></td>
+<td>−1</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Impact</strong> (1–5) comes from the finding's asset: the
+higher of the classification value and the availability value. If the
+asset holds personal data (<code>personal_data</code> =
+<code>yes</code>), impact is at least 4.</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th><code>data_classification</code></th>
+<th>Classification value</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Restricted</code></td>
+<td>5</td>
+</tr>
+<tr class="even">
+<td><code>Confidential</code></td>
+<td>4</td>
+</tr>
+<tr class="odd">
+<td><code>Internal</code></td>
+<td>2</td>
+</tr>
+<tr class="even">
+<td><code>Public</code></td>
+<td>1</td>
+</tr>
+</tbody>
+</table></div>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th><code>rto_hours</code></th>
+<th>Availability value</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>up to 4 h</td>
+<td>5</td>
+</tr>
+<tr class="even">
+<td>more than 4 h, up to 24 h</td>
+<td>4</td>
+</tr>
+<tr class="odd">
+<td>more than 24 h, up to 72 h</td>
+<td>3</td>
+</tr>
+<tr class="even">
+<td>more than 72 h</td>
+<td>2</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Risk score</strong> = likelihood × impact (1–25).
+<strong>Band:</strong></p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Score</th>
+<th>Band</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1–4</td>
+<td>Low</td>
+</tr>
+<tr class="even">
+<td>5–9</td>
+<td>Medium</td>
+</tr>
+<tr class="odd">
+<td>10–14</td>
+<td>High</td>
+</tr>
+<tr class="even">
+<td>15–25</td>
+<td>Critical</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Ranking:</strong> highest score first; for equal scores,
+higher impact first; then by <code>finding_id</code>.</p>
+<p><strong>Reporting date.</strong> Write the register and the report as
+of <strong>1 October 2026 (UTC)</strong>: a risk is overdue if its due
+date is before that day.</p>
+<p><strong>Risk appetite and treatment deadlines</strong> (from
+detection): Critical — treat within 7 days, and report to the board risk
+committee; High — treat within 30 days; Medium — treatment plan within
+90 days; Low — the asset owner may accept the risk, reviewed in 12
+months. Only the asset owner named in the register can accept a risk or
+request an exception.</p>
+<p><strong>Metrics definitions.</strong> An incident is a finding with
+<code>first_activity</code>, <code>detected</code> and
+<code>resolved</code> all filled. For each incident, time to detect =
+<code>detected</code> − <code>first_activity</code>, and time to resolve
+= <code>resolved</code> − <code>detected</code>, in hours. MTTD and MTTR
+are the means over all incidents, rounded to one decimal place.</p>
+<h3 id="step-1--load-and-join-the-two-files-8-min">Step 1 — Load and
+join the two files (≈8 min)</h3>
+<p>Import both CSV files as separate sheets named <code>assets</code>
+and <code>findings</code> (File → Import, or open each file and copy it
+into one workbook). Check: every finding's <code>asset_id</code> must
+exist in <code>assets</code>. In the <code>findings</code> sheet, with
+the CSV columns in A to K and the headers in row 1, add three lookup
+columns in L, M and N, starting in row 2, and fill them down:</p>
+<pre class="text"><code>L  classification   =XLOOKUP(C2, assets!A:A, assets!F:F)
+M  rto_hours        =XLOOKUP(C2, assets!A:A, assets!G:G)
+N  personal_data    =XLOOKUP(C2, assets!A:A, assets!H:H)</code></pre>
+<p>Expected: no <code>#N/A</code>; every row shows a classification, a
+number of hours and <code>yes</code> or <code>no</code>.</p>
+<h3 id="step-2--likelihood-and-impact-12-min">Step 2 — Likelihood and
+impact (≈12 min)</h3>
+<pre class="text"><code>O  likelihood  =MIN(5, MAX(1, SWITCH(E2,&quot;internet&quot;,4,&quot;internal&quot;,3,&quot;restricted&quot;,2)
+                  + SWITCH(F2,&quot;known-exploited&quot;,1,&quot;public-exploit&quot;,0,&quot;none-known&quot;,-1)
+                  + IF(G2=&quot;yes&quot;,-1,0)))
+P  impact      =MAX(IF(N2=&quot;yes&quot;,4,0), SWITCH(L2,&quot;Restricted&quot;,5,&quot;Confidential&quot;,4,&quot;Internal&quot;,2,&quot;Public&quot;,1),
+                  IF(M2&lt;=4,5,IF(M2&lt;=24,4,IF(M2&lt;=72,3,2))))</code></pre>
+<p>Expected: whole numbers from 1 to 5 in both columns. Check three rows
+by hand against the method tables before you trust the rest: one with a
+compensating control, one where the clamp at 1 applies, and one where
+the personal-data rule raises impact. If your hand result and the
+formula disagree, find out why before you go on.</p>
+<h3 id="step-3--score-and-band-5-min">Step 3 — Score and band (≈5
+min)</h3>
+<pre class="text"><code>Q  score  =O2*P2
+R  band   =IF(Q2&gt;=15,&quot;Critical&quot;,IF(Q2&gt;=10,&quot;High&quot;,IF(Q2&gt;=5,&quot;Medium&quot;,&quot;Low&quot;)))</code></pre>
+<p>Expected: one <code>&lt;score&gt; &lt;band&gt;</code> pair per
+finding. Then count the findings per band with a pivot table (rows:
+band; values: count of <code>finding_id</code>) or with
+<code>COUNTIF(R:R,"Critical")</code> and so on.</p>
+<h3 id="step-4--rank-and-decide-treatment-10-min">Step 4 — Rank and
+decide treatment (≈10 min)</h3>
+<p>Sort a copy of the sheet by score (largest first), then impact
+(largest first), then <code>finding_id</code> (A to Z). For the top
+five, add the treatment response (mitigate, transfer, avoid, accept),
+the asset owner from <code>assets</code>, the action in one line, the
+due date from the treatment deadlines above (counted from
+<code>detected</code>), and whether it is overdue on 1 October 2026.</p>
+<p>Expected: a table of
+<code>&lt;rank&gt; &lt;finding_id&gt; &lt;score&gt; &lt;band&gt; &lt;response&gt; &lt;owner&gt; &lt;action&gt; &lt;due date&gt; &lt;overdue yes/no&gt;</code>.
+A closed incident in the top five still needs an action: what treats the
+weakness it exposed?</p>
+<h3 id="step-5--map-to-csf-20-and-your-sectors-regulation-20-min">Step 5
+— Map to CSF 2.0 and your sector's regulation (≈20 min)</h3>
+<p>For every Critical and High finding, fill one row of the mapping
+table:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Finding</th>
+<th>CSF 2.0 subcategory (ID and wording)</th>
+<th>Banking: CBUAE ISR requirement (ID and title from the text)</th>
+<th>Healthcare: ADHICS control (ID and title from the text)</th>
+<th>Personal data involved? UAE PDPL relevance</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>&lt;finding_id&gt;</code></td>
+<td><code>&lt;ID&gt;: &lt;wording&gt;</code></td>
+<td><code>&lt;requirement&gt;</code> or "no matching requirement
+found"</td>
+<td><code>&lt;control&gt;</code> or "no matching control found"</td>
+<td><code>&lt;yes/no&gt;</code>: <code>&lt;one sentence&gt;</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Fill the column for your cohort's sector; filling both is optional
+practice. Choose the CSF 2.0 subcategory first (notes, section 4: pick
+the one or two whose wording describes the outcome that failed), then
+find the requirement in the regulation that asks for the same outcome
+(notes, section 5). For a bank finding that touches card data, you may
+add the PCI DSS v4.0.1 requirement as well.</p>
+<p>Where to find the texts: the CBUAE Rulebook at <a
+href="https://rulebook.centralbank.ae;">https://rulebook.centralbank.ae;</a>
+ADHICS on the Department of Health – Abu Dhabi website, <a
+href="https://www.doh.gov.ae;">https://www.doh.gov.ae;</a> the UAE PDPL
+(Federal Decree-Law No. 45 of 2021) on <a
+href="https://uaelegislation.gov.ae;">https://uaelegislation.gov.ae;</a>
+the CSF 2.0 core in NIST CSWP 29 (<a
+href="https://doi.org/10.6028/NIST.CSWP.29">https://doi.org/10.6028/NIST.CSWP.29</a>).
+Your instructor may supply copies; use the version your instructor
+names, and write the version or date you used in the deliverable.</p>
+<h3 id="step-6--mttd-and-mttr-10-min">Step 6 — MTTD and MTTR (≈10
+min)</h3>
+<p>Add three columns to the incident rows. Spreadsheets do not read
+<code>2026-09-15T08:10:03Z</code> as a date automatically, so convert
+each timestamp first:</p>
+<pre class="text"><code>S  first (date-time)     =DATEVALUE(LEFT(I2,10))+TIMEVALUE(MID(I2,12,8))
+T  detected (date-time)  =DATEVALUE(LEFT(J2,10))+TIMEVALUE(MID(J2,12,8))
+U  resolved (date-time)  =DATEVALUE(LEFT(K2,10))+TIMEVALUE(MID(K2,12,8))
+V  hours to detect       =(T2-S2)*24
+W  hours to resolve      =(U2-T2)*24</code></pre>
+<p>Then <code>=ROUND(AVERAGE(V:V),1)</code> and
+<code>=ROUND(AVERAGE(W:W),1)</code> over the incident rows only. If
+<code>DATEVALUE</code> rejects the date in your locale, replace the
+<code>T</code> with a space and the <code>Z</code> with nothing, and try
+again.</p>
+<p>Expected: one
+<code>&lt;hours to detect&gt; &lt;hours to resolve&gt;</code> pair per
+incident, then <code>MTTD &lt;hours&gt;</code> and
+<code>MTTR &lt;hours&gt;</code>. Also note the median and the slowest
+incident: does one case dominate the mean (notes, section 6)?</p>
+<h3 id="step-7--the-one-page-executive-report-25-min">Step 7 — The
+one-page executive report (≈25 min)</h3>
+<p>Write the report for the board risk committee of your organisation
+(Gulf Meridian Bank or Al Noor Health), using this skeleton. It must fit
+on one A4 page as plain text (about 400–500 words); technical detail
+goes in your worksheet, not on the page.</p>
+<pre class="text"><code>TO: Board Risk Committee          FROM: &lt;your name&gt;, SOC          DATE: 1 October 2026
+SUBJECT: Cyber risk position and September incidents
+
+BOTTOM LINE (2–3 sentences): &lt;overall position&gt; &lt;the decision you need&gt;
+
+WHAT HAPPENED: &lt;the most serious incident in business terms; personal data involved?; contained?&gt;
+
+RISK POSITION: &lt;count per band&gt; · Top risks (one line each, business language, owner, due date):
+1. &lt;risk&gt; 2. &lt;risk&gt; 3. &lt;risk&gt;
+
+METRICS: MTTD &lt;hours&gt; and MTTR &lt;hours&gt; over &lt;n&gt; incidents (definitions: &lt;one line&gt;); &lt;one-sentence interpretation, including any outlier&gt;
+
+DECISIONS REQUESTED: 1. &lt;decision, cost or effort, owner, date&gt; 2. &lt;...&gt;
+
+REGULATORY POSITION: &lt;obligations engaged (sector regulator, PDPL); what has been done; what is due&gt;</code></pre>
+<h3 id="investigation-questions-graded">Investigation questions
+(graded)</h3>
+<p>Answer each question with the values <strong>and</strong> the working
+that produced them (formulas, or the rule applied for each value when
+working by hand). A correct value without its working earns half the
+points for that question.</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>ID</th>
+<th>Question</th>
+<th>Builds on</th>
+<th>Objective</th>
+<th>Points</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Q1</td>
+<td>The risk register: likelihood, impact, score and band for every
+finding, with the formulas or the rules applied, and the number of
+findings in each band.</td>
+<td>Steps 1–3</td>
+<td>O9.1</td>
+<td>30</td>
+</tr>
+<tr class="even">
+<td>Q2</td>
+<td>The five highest-ranked risks with response, owner, action and due
+date. Explain one ranking decision the tie-break rule settled, and say
+whether you agree with the method's result for one finding, and
+why.</td>
+<td>Step 4</td>
+<td>O9.1</td>
+<td>15</td>
+</tr>
+<tr class="odd">
+<td>Q3</td>
+<td>The mapping table for every Critical and High finding: CSF 2.0
+subcategory, your sector's requirement (cited from the text, with its
+version or date), and the personal-data assessment.</td>
+<td>Step 5</td>
+<td>O9.2</td>
+<td>25</td>
+</tr>
+<tr class="even">
+<td>Q4</td>
+<td>MTTD and MTTR with the per-incident hours, and one observation about
+what the mean hides.</td>
+<td>Step 6</td>
+<td>O9.3</td>
+<td>10</td>
+</tr>
+<tr class="odd">
+<td>Q5</td>
+<td>The one-page executive report.</td>
+<td>Step 7</td>
+<td>O9.3</td>
+<td>20</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="no-tools-use-the-evidence-pack">No tools? Use the evidence
+pack</h2>
+<p>You can complete every step with the two files open in a text editor,
+a calculator and paper; the method is designed to be applied by hand.
+Sixteen findings take about 20 minutes to score once you have done the
+first three.</p>
+<ol type="1">
+<li><strong>Join by hand.</strong> Print or copy the asset register as a
+small table: <code>asset_id</code>, classification,
+<code>rto_hours</code>, <code>personal_data</code>. For each asset, work
+out its impact once, using the impact tables: there are only twelve
+assets, and every finding on the same asset has the same impact.</li>
+<li><strong>Likelihood per finding.</strong> For each finding row, read
+<code>exposure</code>, <code>exploit_status</code> and
+<code>compensating_control</code>, and add up the values from the
+tables. Write the sum and the clamped result, for example
+<code>3 + 1 − 1 = 3</code>.</li>
+<li><strong>Score and band.</strong> Multiply, then read the band from
+the band table. Write each line as
+<code>&lt;finding_id&gt;: L &lt;n&gt; × I &lt;n&gt; = &lt;score&gt; &lt;band&gt;</code>.</li>
+<li><strong>Rank.</strong> List the findings from the highest score
+down; for equal scores, put the higher impact first, then the lower
+<code>finding_id</code>.</li>
+<li><strong>Mapping.</strong> As Step 5 above, from the texts your
+instructor provides.</li>
+<li><strong>Metrics by hand.</strong> For each incident, count the hours
+between the timestamps (the dates are all in September 2026: count the
+days × 24, then add the hours and minutes, as a decimal). Add the hours
+and divide by the number of incidents.</li>
+<li><strong>Report.</strong> As Step 7 above.</li>
+</ol>
+<p>Paste your working as text: the per-finding lines, the ranked list,
+the mapping table and the metric arithmetic.</p>
+<h2 id="checkpoint-questions">Checkpoint questions</h2>
+<p>Answer these in the worksheet, in two to four sentences each.</p>
+<ol type="1">
+<li>Find two findings that describe a similar kind of weakness but have
+very different risk scores in your register. Name them and explain which
+inputs of the method made the difference.</li>
+<li>Pick one finding whose score or band changes because of the
+compensating-control rule. Should the bank trust that control without
+evidence? What evidence would you ask the owner for?</li>
+<li>The method takes the higher of the classification and availability
+values for impact. Give one advantage of this rule and one situation
+where it understates the impact.</li>
+<li>Why does the method raise impact to at least 4 for assets with
+personal data? Which legal and regulatory consequences does that rule
+stand for?</li>
+<li>A closed incident still appears in the risk register with a score.
+Why keep it, and what should its treatment be?</li>
+<li>Why must you cite a regulation's clause from the current official
+text rather than from a previous report or a vendor's mapping
+table?</li>
+<li>Your MTTD is a mean over a small number of incidents. What would you
+add next to it in the report so the committee does not draw the wrong
+conclusion?</li>
+<li>Which one decision in your executive report would you defend first
+if the chief executive had time for only one question, and why?</li>
+</ol>
+<h2 id="deliverable-checklist">Deliverable checklist</h2>
+<p>Submit the <strong>Lab 09 deliverable</strong> (paste text only; no
+screenshots or file uploads) with:</p>
+<ul>
+<li>The route you used (spreadsheet application and version, or by hand)
+and your cohort's sector (banking or healthcare).</li>
+<li>Q1: the full risk register (every finding with likelihood, impact,
+score and band) and the count per band, with the formulas or the rule
+applied per value.</li>
+<li>Q2: the top five with response, owner, action and due date, the
+tie-break explanation and your view on one score.</li>
+<li>Q3: the mapping table for every Critical and High finding, with the
+version or date of each regulatory text you used.</li>
+<li>Q4: per-incident hours, MTTD and MTTR, and your observation.</li>
+<li>Q5: the one-page executive report (plain text, one A4 page).</li>
+<li>Answers to checkpoint questions 1–8.</li>
+<li>Confirmation that you uploaded the files and your report to no
+online service.</li>
+</ul>
+<nav class="pn" aria-label="Lessons"><a href="S09-notes.html">← Session 09 notes</a><a href="S10-notes.html">Session 10 notes: capstone briefing →</a></nav></main></body></html>

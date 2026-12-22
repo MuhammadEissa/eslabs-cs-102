@@ -1,0 +1,43 @@
+Lab 05 — PCAP, Zeek and a Sigma rule: worksheet
+
+Follow the Lab 05 lesson (tool route on a public capture with Wireshark and Zeek, or the evidence-pack route with the lab05 Zeek logs), then copy this template into your answer and fill every field. Steps 6 and 7 (the Sigma rule and its test) use lab05_sigma_samples.json on both routes. Keep the IDs so your instructor can find each answer. Paste commands and their output as text; describe Wireshark views in words. No screenshots or file uploads.
+
+Route used (delete one): Tool route / Evidence pack
+Tool route only: capture file name, source URL, your sha256sum output, and the versions from tshark --version, zeek --version and sigma version:
+Evidence pack only: your shell (bash/zsh, WSL or Git Bash) and jq version (jq --version), or the spreadsheet you used:
+
+ANALYSIS QUESTIONS (paste the command AND its output for each)
+N1. Capture or log set: hash check (tool route), time span, number of connections, main protocols and services, busiest internal hosts:
+N2. Indicator table, at least eight indicators, defanged (type | value | log and command it came from | context: first seen, which internal hosts, how often):
+1.
+2.
+3.
+4.
+5.
+6.
+7.
+8.
+N3. Every periodic pair with at least 10 connections (orig_h -> resp_h:resp_p | connections | interval | jitter %):
+N4. For each periodic pair or group: beacon or benign periodic traffic, with at least three features (timing, size, destination, protocol) and, for the beacon, the ATT&CK v19 technique:
+
+SIGMA RULE (O5.3)
+S1. Your full rule in YAML:
+
+sigma check output (or, without sigma-cli, an explanation of each detection element against the requirement):
+sigma convert output:
+S2. Test table, Expected column filled before testing (sample | host | id.resp_h | resp_mime_types | expected and why | actual | agree?):
+
+Command that produced the Actual column:
+Every disagreement you found, what caused it, and how you fixed it:
+
+CHECKPOINT QUESTIONS (two to four sentences each)
+1. Why does the lab run Zeek with -C, and why does it load frameworks/files/hash-all-files instead of the default site policy?
+2. A file was requested as a .txt URL but Zeek labels it application/x-dosexec. Which one do you believe, and why?
+3. Where on the Pyramid of Pain do a SHA-256 hash, a domain and a fixed user agent sit? Which would you rather detect, and why?
+4. Why is a low jitter percentage not enough to call traffic a beacon? Name the feature in your data that best separated the beacon from the benign periodic traffic.
+5. Why would a beacon with a six-hour interval be invisible in this lab, and what data would you need to find it?
+6. What does resp_bytes tell you about a beacon that receives no tasking, and what does an occasional larger response suggest?
+7. Compare cidr: 10.0.0.0/8 and startswith: '10.' for the internal-server exclusion. When are they equivalent, and when would a string prefix fail (other private ranges, IPv6, how the backend compares values)?
+8. Why can a standard Sigma rule not detect beaconing by itself? What would you use instead?
+
+Confirmation: I did not look up, resolve, contact or upload any address, domain, URL, file or hash from the capture or the pack, and I deleted any exported files (yes/no):

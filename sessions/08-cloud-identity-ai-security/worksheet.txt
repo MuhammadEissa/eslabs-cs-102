@@ -1,0 +1,51 @@
+Lab 08 — Cloud and identity investigation: worksheet
+
+Follow the Lab 08 lesson, then copy this template into your answer and fill every field. Keep the IDs so your instructor can find each answer. Paste commands, queries and their output as text; describe spreadsheet steps in words. No screenshots or file uploads.
+
+Both routes use the same three files (lab08_signins.json, lab08_cloudtrail.json, lab08_iam_policy.json). Tool route = jq or your own SIEM; Evidence pack = spreadsheet and text editor.
+Route used (delete one): Tool route / Evidence pack
+Tool route only: jq version (jq --version), or the SIEM and version you used:
+Evidence pack only: the spreadsheet application and version you used:
+
+SIGN-INS (paste the command or steps AND the output for each)
+Q1. Spray source address; number of failed sign-ins from it; number of distinct users tried; first and last failed sign-in (UTC); ATT&CK v19 sub-technique:
+Q2. Compromised identity (UPN); the row that gave it away and what its error code means; number of 50074 results for her from the attacker's address; time (UTC) and application of the first success from the attacker's address; ATT&CK v19 technique for the MFA prompts and for the use of the account:
+Q3. Impossible-travel pairs flagged by the bank's rule (above 1,000 km/h):
+| User | Time 1 / address / country | Time 2 / address / country | km | km/h | Explained or suspicious, and why |
+|  |  |  |  |  |  |
+
+CLOUDTRAIL
+Q4. Attacker's session: time, source address, role, temporary access key ID; how you told it from the user's own session:
+Control-plane timeline (one line per call):
+| Time (UTC) | Call | Succeeded? | Stage | ATT&CK v19 technique |
+|  |  |  |  |  |
+Q5. Persistence created (user name, policy attached, access key ID) and what the new key did (source address, bucket, number of objects, first and last time):
+
+POLICY REVIEW
+Q6. For each Allow statement that violates least privilege against the job table:
+| Sid | Excess actions or resources | Attacker's successful calls it made possible |
+|  |  |  |
+Corrected policy (JSON):
+
+RESPONSE AND AI
+Q7. Five containment and recovery actions, in priority order, each with its evidence:
+1.
+2.
+3.
+4.
+5.
+Q8. Two OWASP Top 10 for LLM Applications 2025 risks for the planned SOC assistant (ID and name), how each could happen, and one control for each:
+1.
+2.
+
+CHECKPOINT QUESTIONS (two to four sentences each)
+1. Why does impossible-travel analysis use only successful sign-ins, while spray detection uses failures?
+2. What does error code 50074 tell you that 50126 does not, and why does that make the row more urgent?
+3. One benefit and one risk of ignoring same-country pairs for a bank whose staff work in Dubai and Abu Dhabi:
+4. Why can you not filter the attacker's CloudTrail activity on userIdentity.arn alone? Which field did you use, and why is it reliable?
+5. Why would an Allow or Deny for GetCallerIdentity make no difference, and why do attackers call it anyway?
+6. What does the export still showing events after the trail was stopped tell you about how the bank collects CloudTrail, and what would you check?
+7. If data events had been off for the bucket in Q5, what could you still say about the data, and what could you not?
+8. Would the denied call have succeeded without the Deny statement? Why keep explicit deny statements in a least-privilege policy?
+
+Confirmation: I did not look up, scan or contact any address, domain, account ID or key in the data, and I uploaded the files to no online service (yes/no):

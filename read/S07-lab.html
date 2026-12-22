@@ -1,0 +1,531 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lab 07 — Evidence and timeline | Cybersecurity 102</title><meta name="description" content="Session 07: Incident Response &amp; Forensics Fundamentals"><link rel="icon" href="../assets/icon.png"><link rel="stylesheet" href="../assets/read.css"></head><body><div class="bar"><div><a href="../index.html">Cybersecurity 102</a><a href="https://github.com/MuhammadEissa/eslabs-cs-102/blob/main/sessions/07-incident-response-forensics-fundamentals/lab.md">View on GitHub</a></div></div><main><p class="ses">Session 07: Incident Response &amp; Forensics Fundamentals</p><h1>Lab 07 — Evidence and timeline</h1><div class="files"><h2>Files for this practice</h2><ul><li><a href="../sessions/07-incident-response-forensics-fundamentals/files/lab07_process.csv" download>Lab 07 evidence pack: process creation export (synthetic)</a></li><li><a href="../sessions/07-incident-response-forensics-fundamentals/files/lab07_logon.csv" download>Lab 07 evidence pack: logon and VPN events (synthetic)</a></li><li><a href="../sessions/07-incident-response-forensics-fundamentals/files/lab07_file.csv" download>Lab 07 evidence pack: file events, local time (synthetic)</a></li><li><a href="../sessions/07-incident-response-forensics-fundamentals/files/lab07_network.csv" download>Lab 07 evidence pack: network connections (synthetic)</a></li><li><a href="../sessions/07-incident-response-forensics-fundamentals/files/lab07_evidence.txt" download>Lab 07 evidence pack: volatile-data capture to hash (synthetic)</a></li><li><a href="../sessions/07-incident-response-forensics-fundamentals/worksheet.txt" download>Worksheet to fill in</a></li></ul></div><h2 id="objectives">Objectives</h2>
+<p>In two and a half hours you work an incident the way a first
+responder and an investigator do: preserve and hash evidence with a
+chain-of-custody record, reconstruct what the attacker did as a UTC
+timeline from several artefact sources, and turn the timeline into
+containment and eradication actions mapped to NIST SP 800-61 Rev. 3. You
+can stage and investigate a small simulated intrusion on your own Ubuntu
+VM (the tool route) or work from the synthetic evidence pack attached to
+this lesson (the evidence-pack route): four artefact exports from a Gulf
+Meridian Bank file server and one volatile-data capture,
+<code>lab07_evidence.txt</code>, which is the evidence file you hash.
+Both routes answer the same questions (E1–E3, T1–T4, R1–R2), and both
+are submitted through the <strong>Lab 07 deliverable</strong>.</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>ID</th>
+<th>Objective</th>
+<th>Bloom</th>
+<th>Lab parts</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>O7.1</td>
+<td>Summarise how NIST SP 800-61r3 maps incident response activities to
+the CSF 2.0 functions</td>
+<td>Understand</td>
+<td>R1–R2</td>
+</tr>
+<tr class="even">
+<td>O7.2</td>
+<td>Acquire and hash volatile and disk evidence with chain-of-custody
+records</td>
+<td>Apply</td>
+<td>Tool steps T1–T5 or pack step P0; E1–E3</td>
+</tr>
+<tr class="odd">
+<td>O7.3</td>
+<td>Construct an incident timeline from host and log artefacts</td>
+<td>Analyse</td>
+<td>Tool step T6 or pack steps P1–P8; T1–T4</td>
+</tr>
+</tbody>
+</table></div>
+<p>Mapping: NICE Work Role PD-WRL-003 Incident Response · CySA+ CS0-004
+Domain 3.0 Incident Response and Management · NIST SP 800-61 Rev. 3 with
+CSF 2.0 RS.MA, RS.AN, RS.MI · RFC 3227 · NIST SP 800-86 · MITRE
+ATT&amp;CK v19. The concepts behind every step are in the Session 07
+notes.</p>
+<h3 id="four-rules-for-both-routes">Four rules for both routes</h3>
+<ol type="1">
+<li><strong>Hash before you look.</strong> Compute the SHA-256 of every
+evidence file before you open it, work only on a copy, and re-verify the
+hash whenever the file moves.</li>
+<li><strong>UTC everywhere.</strong> Convert every timestamp to UTC
+before you sort, keep the original value, and record any clock offset
+you find.</li>
+<li><strong>Order by UTC time; same-second ties by cause.</strong> Sort
+events by their UTC time. If two events share the same second, list the
+one that caused the other first (a command before the log entry or file
+it produced); if neither caused the other, either order is
+accepted.</li>
+<li><strong>Facts, then conclusions.</strong> Each timeline line states
+what the evidence shows and where; interpretation goes in a separate
+column or sentence.</li>
+</ol>
+<h2 id="safety">Safety</h2>
+<blockquote>
+<p><strong>Scope and authorisation</strong></p>
+<ul>
+<li>Stage and investigate the simulated intrusion only on your own lab
+VM, after taking a snapshot. The "attacker" steps in T2 are harmless
+commands you run yourself against your own VM; do not adapt them for any
+other system.</li>
+<li>Do not run any command from the evidence pack. The pack's command
+lines describe what a fictional attacker did; they are evidence to read,
+not instructions.</li>
+<li>The evidence pack is synthetic: Gulf Meridian Bank, its staff and
+its systems are fictional, internal addresses are private (RFC 1918) and
+external addresses come from ranges reserved for documentation. Do not
+look up, scan or contact any address in it.</li>
+<li>Evidence you collect from your own VM can contain your own account
+names and network details. Keep it on your own machine and paste only
+what the worksheet asks for.</li>
+<li>UAE Federal Decree-Law No. 34 of 2021 on Combatting Rumours and
+Cybercrimes criminalises unauthorised access to information systems.
+Your lab VM and the provided files are your only authorised scope in
+this course.</li>
+</ul>
+</blockquote>
+<h2 id="tool-procedure">Tool procedure</h2>
+<p><strong>Time:</strong> 150 minutes (staging T1–T2: 20 minutes;
+acquisition, hashing and custody T3–T5: 45 minutes; timeline T6: 60
+minutes; containment and clean-up T7: 25 minutes). If you have no Ubuntu
+VM, go straight to the next section; the questions are the same.</p>
+<h3 id="environment">Environment</h3>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Target</td>
+<td>Your own Ubuntu Server VM with the OpenSSH server installed and
+running (the VM from Lab 06 is suitable)</td>
+</tr>
+<tr class="even">
+<td>Snapshot</td>
+<td>Taken in T1, reverted at the end of T7 if your instructor asks you
+to</td>
+</tr>
+<tr class="odd">
+<td>Evidence location</td>
+<td>A folder you create for the lab; copy it to your own computer at the
+end of T4</td>
+</tr>
+<tr class="even">
+<td>Tools</td>
+<td>Built-in Ubuntu commands only (<code>date</code>,
+<code>timedatectl</code>, <code>ps</code>, <code>ss</code>,
+<code>who</code>, <code>crontab</code>, <code>tar</code>,
+<code>sha256sum</code>, <code>journalctl</code>, <code>find</code>);
+your instructor confirms the Ubuntu release used</td>
+</tr>
+</tbody>
+</table></div>
+<p>Each step gives the commands and the <strong>shape</strong> of the
+output. Your own values are what you record: tool-route answers are
+graded against your own pasted evidence.</p>
+<h3 id="t1--prepare-and-start-the-investigation-log-5-min">T1 — Prepare
+and start the investigation log (≈5 min)</h3>
+<p>Take a snapshot of the VM. Then record the time reference and the
+clock state:</p>
+<pre class="bash"><code>date -u +%Y-%m-%dT%H:%M:%SZ
+timedatectl</code></pre>
+<p>Expected: one line <code>&lt;YYYY-MM-DDThh:mm:ssZ&gt;</code>, then
+<code>timedatectl</code>'s summary including <code>Local time</code>,
+<code>Universal time</code>, <code>Time zone</code> and whether the
+system clock is synchronised. Start an investigation log (a text file on
+your own computer) with one line per action:
+<code>&lt;UTC time&gt; &lt;what you did&gt; &lt;why&gt;</code>. Every
+later step adds lines to it.</p>
+<h3 id="t2--stage-the-simulated-intrusion-15-min">T2 — Stage the
+simulated intrusion (≈15 min)</h3>
+<p>You play the attacker first, then the investigator. As your normal
+user, create a small "finance share" with harmless files:</p>
+<pre class="bash"><code>sudo mkdir -p /srv/lab07/finance
+for i in 1 2 3; do echo &quot;synthetic finance record $i&quot; | sudo tee /srv/lab07/finance/q3-$i.txt &gt; /dev/null; done
+sudo chmod -R a+rX /srv/lab07</code></pre>
+<p>Create the account the "attacker" will use, and give it a password
+you choose for this lab only:</p>
+<pre class="bash"><code>sudo useradd -m -s /bin/bash lab07svc
+sudo passwd lab07svc</code></pre>
+<p>Fail a logon once on purpose, then log on over SSH as
+<code>lab07svc</code> (enter a wrong password at the first attempt, then
+the correct one):</p>
+<pre class="bash"><code>ssh lab07svc@127.0.0.1</code></pre>
+<p>Inside that session, run the "attacker" steps exactly as written,
+then log out:</p>
+<pre class="bash"><code>whoami; id; uname -a
+tar -czf /tmp/.c.tgz -C /srv/lab07 finance
+mkdir -p ~/.cache/.u
+printf &#39;#!/bin/sh\ndate -u &gt;&gt; &quot;$HOME/.cache/.u/beat.log&quot;\n&#39; &gt; ~/.cache/.u/u.sh
+chmod +x ~/.cache/.u/u.sh
+(crontab -l 2&gt;/dev/null; echo &#39;*/10 * * * * $HOME/.cache/.u/u.sh&#39;) | crontab -
+rm /tmp/.c.tgz
+exit</code></pre>
+<p>Expected: your user and group IDs and the kernel line, no other
+output, then the SSH session closes. The staged intrusion now has
+discovery, collection into an archive in a hidden temporary file, a
+scheduled job for persistence (a harmless script that writes the date),
+and deletion of the archive. Wait at least ten minutes before T6 so that
+the scheduled job runs at least once.</p>
+<h3 id="t3--capture-volatile-evidence-15-min">T3 — Capture volatile
+evidence (≈15 min)</h3>
+<p>Now switch roles. Following the order of volatility, capture the
+volatile state into one text file, then hash it immediately:</p>
+<pre class="bash"><code>mkdir -p ~/lab07-evidence &amp;&amp; cd ~/lab07-evidence
+{
+  echo &quot;Collected by: &lt;your name&gt;&quot;
+  echo &quot;Collection started (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)&quot;
+  echo &quot;Host clock: $(date +%Y-%m-%dT%H:%M:%S%z)&quot;
+  timedatectl
+  echo &quot;=== PROCESSES ===&quot;; ps -eo pid,ppid,user,lstart,args
+  echo &quot;=== CONNECTIONS ===&quot;; sudo ss -tanp
+  echo &quot;=== USERS ===&quot;; who -a
+  echo &quot;=== CRONTAB lab07svc ===&quot;; sudo crontab -l -u lab07svc
+} &gt; volatile.txt 2&gt;&amp;1
+sha256sum volatile.txt | tee volatile.sha256</code></pre>
+<p>Expected: no output from the capture block, then one line
+<code>&lt;64 hex characters&gt;  volatile.txt</code>. Do not open
+<code>volatile.txt</code> until the hash is recorded in your
+investigation log.</p>
+<h3
+id="t4--acquire-the-files-as-a-logical-backup-hash-and-verify-15-min">T4
+— Acquire the files as a logical backup, hash and verify (≈15 min)</h3>
+<p>Collect the evidence that lives on disk as a logical backup (NIST SP
+800-86's term: files and folders, not free space), then hash it:</p>
+<pre class="bash"><code>cd ~/lab07-evidence
+sudo tar --numeric-owner -cpf logical.tar -C / srv/lab07 home/lab07svc var/spool/cron/crontabs
+sha256sum logical.tar | tee logical.sha256</code></pre>
+<p>Expected: possibly a note from <code>tar</code> that it is removing
+the leading <code>/</code> from member names, then one line
+<code>&lt;64 hex characters&gt;  logical.tar</code>. Copy the folder to
+your own computer (shared folder, <code>scp</code>, or your hypervisor's
+file transfer), then re-verify on the copy:</p>
+<pre class="bash"><code>sha256sum -c volatile.sha256 logical.sha256</code></pre>
+<p>Expected: <code>volatile.txt: OK</code> and
+<code>logical.tar: OK</code>. On macOS use
+<code>shasum -a 256 -c</code>; on Windows PowerShell compare the output
+of <code>Get-FileHash &lt;file&gt;</code> with the recorded value by
+eye, all 64 characters.</p>
+<p>Optional (if your instructor has attached a small second virtual disk
+to your VM): take a bit stream image of it with
+<code>sudo dd if=&lt;device&gt; of=disk.img bs=4M status=progress</code>,
+then hash both the device and the image with
+<code>sudo sha256sum &lt;device&gt; disk.img</code> and confirm the two
+values are identical.</p>
+<h3 id="t5--chain-of-custody-record-15-min">T5 — Chain-of-custody record
+(≈15 min)</h3>
+<p>Fill one chain-of-custody record per evidence item
+(<code>volatile.txt</code>, <code>logical.tar</code>, and
+<code>disk.img</code> if you made one), using the fields in the notes
+(section 6): case reference, item and description, source, collected by
+and when (UTC), method and tool, SHA-256, storage location, and one
+transfer line for the copy to your computer with the hash re-verified.
+Expected: one completed table per item, in the format of the
+worksheet.</p>
+<h3 id="t6--build-the-timeline-60-min">T6 — Build the timeline (≈60
+min)</h3>
+<p>Use the evidence you collected and the system's logs. Replace
+<code>&lt;start&gt;</code> with a UTC time a few minutes before you
+began T2, in the form <code>YYYY-MM-DD hh:mm</code>.</p>
+<pre class="bash"><code>sudo journalctl --utc -o short-iso --since &quot;&lt;start&gt;&quot; | grep -E &#39;sshd|sudo|useradd|passwd|CRON|crontab&#39;
+sudo env TZ=UTC find /srv/lab07 /home/lab07svc /tmp -newermt &quot;&lt;start&gt; UTC&quot; -printf &#39;%TY-%Tm-%TdT%TH:%TM:%TSZ %p\n&#39; 2&gt;/dev/null | sort
+sudo cat /home/lab07svc/.bash_history</code></pre>
+<p>Expected: journal lines in the form
+<code>&lt;timestamp with offset&gt; &lt;host&gt; &lt;program&gt;[&lt;pid&gt;]: &lt;message&gt;</code>
+(look for failed and accepted SSH logons, account creation, crontab
+changes and the scheduled job running); file lines as
+<code>&lt;UTC time&gt; &lt;path&gt;</code>; and the attacker account's
+shell history, one command per line, written when the session ended.
+Some messages may appear under slightly different program names on your
+Ubuntu release; widen the <code>grep</code> if a step you know you ran
+is missing.</p>
+<p>Then write the timeline: at least ten lines, in UTC, from your own
+failed logon to the most recent run of the scheduled job, each with its
+source and an ATT&amp;CK v19 technique where one applies. Note which
+actions left <strong>no</strong> trace in the logs and how you found
+them instead (for example, the deleted archive).</p>
+<h3 id="t7--contain-eradicate-and-clean-up-25-min">T7 — Contain,
+eradicate and clean up (≈25 min)</h3>
+<p>Write R1 (containment and eradication actions for your own staged
+intrusion, each tied to a timeline line). Then carry them out and record
+the commands in your investigation log:</p>
+<pre class="bash"><code>sudo crontab -r -u lab07svc
+sudo userdel -r lab07svc
+sudo rm -rf /srv/lab07</code></pre>
+<p>Expected: possibly a note that the mail spool was not found; no other
+output. Confirm with <code>sudo crontab -l -u lab07svc</code> (expected:
+an error that the user does not exist). Finally, revert the snapshot if
+your instructor asks you to.</p>
+<h3 id="troubleshooting">Troubleshooting</h3>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Symptom</th>
+<th>Likely cause</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>ssh lab07svc@127.0.0.1</code> is refused</td>
+<td>OpenSSH server not installed or not running</td>
+<td><code>sudo apt install openssh-server</code>, then retry</td>
+</tr>
+<tr class="even">
+<td><code>journalctl</code> shows nothing for your user</td>
+<td>Not run with <code>sudo</code>, or <code>&lt;start&gt;</code> is in
+local time</td>
+<td>Use <code>sudo</code> and a UTC start time; check with
+<code>date -u</code></td>
+</tr>
+<tr class="odd">
+<td>No <code>CRON</code> lines</td>
+<td>The job has not run yet, or cron logs under another name</td>
+<td>Wait ten minutes; widen the <code>grep</code> to
+<code>cron</code></td>
+</tr>
+<tr class="even">
+<td><code>.bash_history</code> is empty</td>
+<td>The session ended abnormally, or history was disabled</td>
+<td>Record that as a finding: shell history is not reliable
+evidence</td>
+</tr>
+<tr class="odd">
+<td>Hash check fails after copying</td>
+<td>The file changed in transit (line endings, a text-mode
+transfer)</td>
+<td>Copy again in binary mode; never open evidence in an editor before
+hashing</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="no-tools-use-the-evidence-pack">No tools? Use the evidence
+pack</h2>
+<p>The evidence pack comes from the fictional Gulf Meridian Bank's
+finance file server, on 22 September 2026. It has five files, attached
+to this lesson:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>File</th>
+<th>What it is</th>
+<th>Time column</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>lab07_logon.csv</code></td>
+<td>Windows Security logon events from the file server and the bank's
+VPN gateway, exported from the SIEM (which received each event as it was
+written): <code>time_utc</code>, <code>host</code>,
+<code>event_id</code> (4624, 4625, 4634, 1102, or <code>vpn_auth</code>
+/ <code>vpn_logout</code>), <code>logon_type</code>,
+<code>account</code>, <code>logon_id</code>, <code>source_ip</code>,
+<code>assigned_ip</code> (VPN only), <code>result</code></td>
+<td>UTC</td>
+</tr>
+<tr class="even">
+<td><code>lab07_process.csv</code></td>
+<td>Process creation from the server's EDR: <code>time_utc</code>,
+<code>host</code>, <code>pid</code>, <code>ppid</code>,
+<code>logon_id</code>, <code>user</code>, <code>image</code>,
+<code>command_line</code></td>
+<td>UTC</td>
+</tr>
+<tr class="odd">
+<td><code>lab07_file.csv</code></td>
+<td>File events from the EDR console export: <code>time_local</code>,
+<code>host</code>, <code>pid</code>, <code>action</code>,
+<code>path</code>, <code>size_bytes</code></td>
+<td><strong>Local time (UTC+4)</strong>, with the offset written in each
+value</td>
+</tr>
+<tr class="even">
+<td><code>lab07_network.csv</code></td>
+<td>Network connections from the EDR: <code>time_utc</code>,
+<code>end_utc</code> (blank if still open at export), <code>host</code>,
+<code>pid</code>, <code>process</code>, <code>direction</code>,
+<code>local_ip</code>, <code>local_port</code>, <code>remote_ip</code>,
+<code>remote_port</code>, <code>bytes_out</code>,
+<code>bytes_in</code></td>
+<td>UTC</td>
+</tr>
+<tr class="odd">
+<td><code>lab07_evidence.txt</code></td>
+<td>The volatile-data capture a CSIRT responder took from the server
+later that day: header with the case reference, collector and clock
+readings, then process list, network connections, logged-on users and
+scheduled tasks</td>
+<td>As stated in the file</td>
+</tr>
+</tbody>
+</table></div>
+<p>No CSV field contains a comma or a quote, so every file opens in a
+spreadsheet and works with <code>awk</code>. The commands below were
+tested with the <code>awk</code> that ships with macOS (GNU awk gives
+the same output) in a Bash or zsh shell; on Windows use WSL, or a
+spreadsheet with filters. Paste each command and its output for your
+answers. Replace placeholders such as <code>&lt;PID&gt;</code> with
+values you found in the previous step.</p>
+<p><strong>Evidence-pack alert card.</strong> This is where the
+investigation starts.</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Card</th>
+<th>Rule</th>
+<th>Fired on</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>L7 — Large outbound transfer</td>
+<td>One connection sends more than 300 MB to an address outside the
+bank's networks</td>
+<td>Host <code>GMB-FS-02</code>, more than 300 MB to an external address
+between 10:00 and 11:00 UTC on 22 September 2026</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>P0. Hash the evidence file before anything else
+(E1–E2).</strong></p>
+<pre class="bash"><code>sha256sum lab07_evidence.txt
+cp lab07_evidence.txt lab07_evidence_work.txt
+sha256sum lab07_evidence.txt lab07_evidence_work.txt</code></pre>
+<p>Expected: <code>&lt;64 hex characters&gt;  lab07_evidence.txt</code>,
+then the same value for both the original and your working copy. On
+macOS use <code>shasum -a 256</code>; in PowerShell,
+<code>Get-FileHash .\lab07_evidence.txt</code> (the hash is shown in
+upper case, which is the same value). Open only the working copy from
+now on. Hash the four CSV files too and record them as items in your
+chain of custody.</p>
+<p><strong>P1. The alert's connection.</strong></p>
+<pre class="bash"><code>awk -F, &#39;NR&gt;1 &amp;&amp; $3==&quot;GMB-FS-02&quot; &amp;&amp; $6==&quot;out&quot; &amp;&amp; $11+0&gt;300000000 {print $1, $2, $4, $5, $9&quot;:&quot;$10, $11}&#39; lab07_network.csv</code></pre>
+<p>Expected:
+<code>&lt;start&gt; &lt;end&gt; &lt;pid&gt; &lt;process&gt; &lt;remote address&gt;:&lt;port&gt; &lt;bytes_out&gt;</code>
+rows. Not every large transfer leaves the bank: decide which row matches
+the card (external address, inside the window) and note why the others
+do not.</p>
+<p><strong>P2. Connection → process → logon session.</strong></p>
+<pre class="bash"><code>awk -F, -v pid=&lt;PID&gt; &#39;NR&gt;1 &amp;&amp; $3==pid {print $1, $3, $4, $5, $6, $7}&#39; lab07_process.csv
+awk -F, -v id=&lt;LOGON_ID&gt; &#39;NR&gt;1 &amp;&amp; $6==id {print $1, $2, $3, $4, $5, $7, $9}&#39; lab07_logon.csv</code></pre>
+<p>Expected:
+<code>&lt;time&gt; &lt;pid&gt; &lt;ppid&gt; &lt;logon_id&gt; &lt;user&gt; &lt;image&gt;</code>
+for the process (check that its time is before the connection's start,
+since process IDs are reused), then
+<code>&lt;time&gt; &lt;host&gt; &lt;event_id&gt; &lt;logon_type&gt; &lt;account&gt; &lt;source_ip&gt; &lt;result&gt;</code>
+rows for every logon event in that session.</p>
+<p><strong>P3. Session source → VPN.</strong></p>
+<pre class="bash"><code>awk -F, -v ip=&lt;SOURCE_IP&gt; &#39;NR&gt;1 &amp;&amp; $8==ip {print $1, $2, $3, $5, $7, $8, $9}&#39; lab07_logon.csv
+awk -F, -v ext=&lt;EXTERNAL_IP&gt; &#39;NR&gt;1 &amp;&amp; $7==ext {print $1, $2, $3, $5, $8, $9}&#39; lab07_logon.csv</code></pre>
+<p>Expected: the VPN event(s) that assigned the session's source
+address, as
+<code>&lt;time&gt; &lt;host&gt; &lt;event_id&gt; &lt;account&gt; &lt;external address&gt; &lt;assigned address&gt; &lt;result&gt;</code>;
+then every VPN event from that external address, as
+<code>&lt;time&gt; &lt;host&gt; &lt;event_id&gt; &lt;account&gt; &lt;assigned address&gt; &lt;result&gt;</code>.</p>
+<p><strong>P4. Everything the session ran.</strong></p>
+<pre class="bash"><code>awk -F, -v id=&lt;LOGON_ID&gt; &#39;NR&gt;1 &amp;&amp; $5==id {print $1, $3, $4, $8}&#39; lab07_process.csv
+awk -F, -v id=&lt;LOGON_ID&gt; &#39;NR&gt;1 &amp;&amp; $5==id {print $3}&#39; lab07_process.csv &gt; session_pids.txt</code></pre>
+<p>Expected:
+<code>&lt;time&gt; &lt;pid&gt; &lt;ppid&gt; &lt;command line&gt;</code>
+rows in time order, then a file with one process ID per line.</p>
+<p><strong>P5. File events, converted to UTC.</strong> The file export
+is in local time (UTC+4). Convert it once, keeping the original file
+unchanged:</p>
+<pre class="bash"><code>awk -F, -v OFS=, &#39;NR&gt;1 {h = substr($1,12,2) - 4; t = (h &lt; 0) ? &quot;CHECK-DATE &quot; $1 : substr($1,1,11) sprintf(&quot;%02d&quot;, h) substr($1,14,6) &quot;Z&quot;; print t, $2, $3, $4, $5, $6}&#39; lab07_file.csv &gt; lab07_file_utc.csv
+awk -F, &#39;NR==FNR {p[$1]=1; next} ($3 in p) {print $1, $3, $4, $5, $6}&#39; session_pids.txt lab07_file_utc.csv</code></pre>
+<p>Expected: no output from the first command (it writes
+<code>lab07_file_utc.csv</code>; a row marked <code>CHECK-DATE</code>
+would need its date moved back one day by hand), then
+<code>&lt;time UTC&gt; &lt;pid&gt; &lt;action&gt; &lt;path&gt; &lt;size_bytes&gt;</code>
+rows for the session's processes.</p>
+<p><strong>P6. Network events of the session.</strong></p>
+<pre class="bash"><code>awk -F, -v ip=&lt;SOURCE_IP&gt; &#39;NR==FNR {p[$1]=1; next} FNR&gt;1 &amp;&amp; (($4 in p) || $9==ip) {print $1, $2, $4, $5, $6, $9&quot;:&quot;$10, $11}&#39; session_pids.txt lab07_network.csv</code></pre>
+<p>Expected:
+<code>&lt;start&gt; &lt;end&gt; &lt;pid&gt; &lt;process&gt; &lt;direction&gt; &lt;remote address&gt;:&lt;port&gt; &lt;bytes_out&gt;</code>
+rows: the session's own connections and any connection with the
+session's source address.</p>
+<p><strong>P7. What ran later from a file the session created.</strong>
+A file dropped during the session can be started later by something
+else, in another logon session. For each executable the session created
+(P5), search by path. The path goes in an environment variable because
+<code>awk -v</code> would treat the backslashes as escapes:</p>
+<pre class="bash"><code>P=&#39;&lt;full path from P5&gt;&#39; awk -F, &#39;NR&gt;1 &amp;&amp; $7==ENVIRON[&quot;P&quot;] {print $1, $3, $4, $5, $6, $8}&#39; lab07_process.csv
+awk -F, -v pid=&lt;PID&gt; &#39;NR&gt;1 &amp;&amp; $4==pid {print $1, $2, $5, $9&quot;:&quot;$10, $11}&#39; lab07_network.csv</code></pre>
+<p>Expected:
+<code>&lt;time&gt; &lt;pid&gt; &lt;ppid&gt; &lt;logon_id&gt; &lt;user&gt; &lt;command line&gt;</code>
+rows for every process started from that path, then the network rows of
+any such process in the form
+<code>&lt;start&gt; &lt;end&gt; &lt;process&gt; &lt;remote address&gt;:&lt;port&gt; &lt;bytes_out&gt;</code>.</p>
+<p><strong>P8. The volatile capture.</strong> Read your working copy of
+<code>lab07_evidence.txt</code>. Record the two clock readings in its
+header and work out the host's clock offset from UTC
+(<code>&lt;seconds&gt;</code>, fast or slow). Then find, in its process
+list, connection list and scheduled tasks, anything that matches what P7
+found.</p>
+<p><strong>Spreadsheet instead of awk.</strong> Import the four CSV
+files into one workbook. In the file sheet, add a UTC column with
+<code>=DATEVALUE(LEFT(A2,10))+TIMEVALUE(MID(A2,12,8))-4/24</code> (local
+date and time minus four hours), formatted as date and time. Then filter
+each sheet on the identifiers you pivot on (process ID, logon ID,
+address) and copy the matching rows into one timeline sheet sorted by
+UTC time.</p>
+<h2 id="checkpoint-questions">Checkpoint questions</h2>
+<p>Answer these in the worksheet, in two to four sentences each.</p>
+<ol type="1">
+<li>Why do you compute the hash of an evidence file before you open it,
+and what could change its hash without anyone intending to tamper with
+it?</li>
+<li>RFC 3227 says "proceed from the volatile to the less volatile". Put
+these in collection order and justify one choice: disk image, process
+list, firewall logs held centrally, network connections.</li>
+<li>What is the difference between a logical backup and a bit stream
+image, and when does NIST SP 800-86 say you should take the image?</li>
+<li>Why is a process ID on its own not a safe join key between the
+process and network exports? What do you add to make the join safe?</li>
+<li>Which identifier links a Windows logon event to the processes
+started in that session, and why does it miss the process the scheduled
+task started?</li>
+<li>The file export is in local time and the others in UTC. What happens
+to your timeline if you forget to convert, for one concrete event
+pair?</li>
+<li>The attacker cleared the Security log. Why do the pack's logon
+events still show what happened, and what did the clearing itself leave
+behind?</li>
+<li>In NIST SP 800-61 Rev. 3, which CSF 2.0 functions are "preparation"
+and which are incident response, and where do lessons learned go?</li>
+</ol>
+<h2 id="deliverable-checklist">Deliverable checklist</h2>
+<p>Submit the <strong>Lab 07 deliverable</strong> (paste text only; no
+screenshots or file uploads) with:</p>
+<ul>
+<li>The route you used, and for the tool route your Ubuntu release and
+the <code>timedatectl</code> output from T1.</li>
+<li>E1–E3: the SHA-256 values with the commands that produced them, the
+verification of your working copy or transferred copy, and a complete
+chain-of-custody record for the evidence file(s).</li>
+<li>T1: the pivot chain from the alert to the attacker's entry point,
+one line per pivot with the identifier used.</li>
+<li>T2: the timeline in UTC (at least 15 lines on the pack route, at
+least 10 on the tool route), each line with time, source, host, event
+and ATT&amp;CK v19 technique where one applies.</li>
+<li>T3: persistence: what ran after the attacker left, how you found it,
+and how the volatile capture confirms it.</li>
+<li>T4: the time normalisation you applied (time zone conversion and
+clock offset), with one example.</li>
+<li>R1: containment and eradication actions, each tied to a timeline
+line. R2: your investigation mapped to CSF 2.0 functions and
+subcategories as NIST SP 800-61 Rev. 3 describes them.</li>
+<li>Answers to checkpoint questions 1–8.</li>
+<li>Confirmation that you ran no command from the evidence pack and
+contacted no address from it.</li>
+</ul>
+<nav class="pn" aria-label="Lessons"><a href="S07-notes.html">← Session 07 notes</a><a href="S08-notes.html">Session 08 notes →</a></nav></main></body></html>

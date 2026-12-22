@@ -1,0 +1,862 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Session 06 notes | Cybersecurity 102</title><meta name="description" content="Session 06: Vulnerability Management"><link rel="icon" href="../assets/icon.png"><link rel="stylesheet" href="../assets/read.css"></head><body><div class="bar"><div><a href="../index.html">Cybersecurity 102</a><a href="https://github.com/MuhammadEissa/eslabs-cs-102/blob/main/sessions/06-vulnerability-management/notes.md">View on GitHub</a></div></div><main><p class="ses">Session 06: Vulnerability Management</p><h1>Session 06 notes</h1><h2 id="learning-objectives">Learning objectives</h2>
+<p>By the end of the session, the learner will be able to:</p>
+<ul>
+<li><strong>O6.1 — Run an authenticated vulnerability scan and validate
+findings for false positives</strong> (Apply).</li>
+<li><strong>O6.2 — Prioritise findings using CVSS v4.0, EPSS, CISA KEV
+and asset criticality</strong> (Evaluate).</li>
+<li><strong>O6.3 — Design a remediation plan with SLAs, owners and an
+exception process</strong> (Create).</li>
+</ul>
+<p><strong>Alignment.</strong> NICE Framework Work Role PD-WRL-007
+Vulnerability Analysis · CompTIA CySA+ CS0-004 Domain 2.0 Vulnerability
+Management and Domain 4.0 Reporting and Communication, used as the
+reference blueprint (this course is not CySA+ exam preparation) · CVSS
+v4.0 (FIRST) · EPSS (FIRST) · the CISA Known Exploited Vulnerabilities
+(KEV) catalog · NIST SP 800-40 Rev. 4 on enterprise patch management ·
+PCI DSS v4.0.1 for systems that handle card data.</p>
+<p><strong>Where this session sits.</strong> Cybersecurity 101
+introduced vulnerabilities, CVE identifiers and the idea of patching.
+Session 03 of this course hardened hosts against a baseline, which
+removes whole classes of weakness before anyone scans for them. This
+session deals with what is left: the steady stream of software flaws and
+misconfigurations that a scanner reports every week. The working
+question is not "what is vulnerable?" (the answer is always "a lot") but
+"what do we fix first, who fixes it, by when, and what do we do when it
+cannot be fixed?" The lab has two routes: a Greenbone/OpenVAS scan of
+your own Ubuntu VM, or a synthetic evidence pack from the fictional Gulf
+Meridian Bank with fifty-odd findings to validate, prioritise and
+plan.</p>
+<h2 id="1-vulnerability-management-is-a-cycle-not-a-scan">1.
+Vulnerability management is a cycle, not a scan</h2>
+<p>A scan report is an input, not an outcome. Mature programmes run a
+loop with six stages, and each stage has its own failure mode:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Stage</th>
+<th>Question</th>
+<th>Typical failure</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1. Asset inventory</td>
+<td>What do we own, who owns it, how critical is it?</td>
+<td>Hosts that no one registered are never scanned, or are scanned but
+never fixed</td>
+</tr>
+<tr class="even">
+<td>2. Discovery (scanning)</td>
+<td>What weaknesses does each asset have?</td>
+<td>Unauthenticated scans that miss most local flaws; scans that never
+reach a network segment</td>
+</tr>
+<tr class="odd">
+<td>3. Validation</td>
+<td>Is each finding real?</td>
+<td>False positives that waste engineers' time and erode trust in the
+scanner</td>
+</tr>
+<tr class="even">
+<td>4. Prioritisation</td>
+<td>What must be fixed first?</td>
+<td>Sorting by CVSS score alone; treating every "Critical" the same</td>
+</tr>
+<tr class="odd">
+<td>5. Remediation</td>
+<td>Who fixes what, by when, how?</td>
+<td>Tickets with no owner, no due date or no change window</td>
+</tr>
+<tr class="even">
+<td>6. Verification and reporting</td>
+<td>Is it really fixed? Are we getting better?</td>
+<td>Closing tickets without a re-scan; reporting counts instead of
+risk</td>
+</tr>
+</tbody>
+</table></div>
+<p>NIST SP 800-40 Rev. 4, <em>Guide to Enterprise Patch Management
+Planning: Preventive Maintenance for Technology</em> (April 2022),
+frames patching as "a critical component of preventive maintenance for
+computing technologies" (Souppaya &amp; Scarfone, 2022). The phrase
+matters. Preventive maintenance is planned, scheduled and owned, like
+servicing a fleet of vehicles; it is not an emergency that starts when a
+scan report lands. An organisation that treats every scan as a fire
+drill burns out its engineers and still misses the findings that
+matter.</p>
+<p>The cycle starts with the <strong>asset inventory</strong> for a
+reason. Every later decision depends on knowing what an asset does and
+how much the business depends on it. A remote code execution flaw on a
+training-lab server and the same flaw on the internet banking front end
+are the same CVE with the same CVSS score, but they are not the same
+risk. The lab gives you the bank's asset register for exactly this
+reason, and it also contains a host the register has never heard of: a
+realistic problem that the plan must handle.</p>
+<h2 id="2-scanning-authenticated-unauthenticated-and-safe">2. Scanning:
+authenticated, unauthenticated and safe</h2>
+<p>A network vulnerability scanner works in two broad ways:</p>
+<ul>
+<li><strong>Unauthenticated (remote) checks</strong> talk to the target
+over the network the way an outside attacker would. They read service
+banners, probe protocol behaviour and sometimes send a harmless version
+of an attack request to see how the service responds. They see only what
+is exposed on the network.</li>
+<li><strong>Authenticated (credentialed) checks</strong> log on to the
+target with an account you provide (SSH for Linux, SMB/WMI for Windows)
+and read the installed package list, file versions, registry keys and
+configuration directly. They see local weaknesses that never show on the
+network, such as an outdated library used by an internal application or
+a kernel missing a security update.</li>
+</ul>
+<p>Authenticated scanning is the default expectation for an internal
+programme. A remote scan of a hardened Linux server may show only an SSH
+banner, while an authenticated scan of the same server lists every
+outdated package. The trade-offs are operational:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Concern</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>The scan account is a powerful credential</td>
+<td>Use a dedicated account per platform, give it the least privilege
+the checks need, store it in the scanner's credential store, rotate it
+and monitor its use</td>
+</tr>
+<tr class="even">
+<td>Scanning can disturb fragile systems</td>
+<td>Agree scan windows with owners; exclude or throttle known-fragile
+devices (printers, medical and industrial equipment) and record the
+exclusion</td>
+</tr>
+<tr class="odd">
+<td>Not every system accepts credentials</td>
+<td>Record which systems were scanned without credentials, so the report
+does not imply coverage it does not have</td>
+</tr>
+<tr class="even">
+<td>Firewalls and segmentation hide services</td>
+<td>Place scanners (or scan agents) inside each segment you need to see,
+and compare the hosts found with the asset register</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Scope and authorisation come first.</strong> A scan is an
+active test of someone's systems. In a bank, a scan without an approved
+scope, schedule and change record is an incident in its own right, and
+outside your own lab it can be a crime: UAE Federal Decree-Law No. 34 of
+2021 criminalises unauthorised access to information systems. Lab 06
+scans only your own Ubuntu VM.</p>
+<p><strong>Greenbone / OpenVAS.</strong> The Greenbone Community Edition
+is the community release of the Greenbone Vulnerability Management
+software stack, which Greenbone notes "is also known as OpenVAS"
+(Greenbone AG, n.d.-b). It runs vulnerability tests (VTs) against
+targets you define, with or without credentials, and exports the
+results. The lab's tool route uses it on your own VM. Your instructor
+confirms the exact version installed on the lab VMs; menus and default
+scan configurations change between releases.</p>
+<h2 id="3-validation-is-the-finding-real">3. Validation: is the finding
+real?</h2>
+<p>A scanner reports what its tests infer, and inference can be wrong. A
+<strong>false positive</strong> is a reported vulnerability that is not
+actually present. A <strong>false negative</strong> is a real
+vulnerability the scanner missed. Both cost money: false positives waste
+remediation effort and teach engineers to ignore the report, and false
+negatives give management a false sense of safety.</p>
+<p>The most common cause of false positives is <strong>version inference
+from banners</strong>. A remote check reads "OpenSSH 8.9" from a banner
+and reports every flaw listed for that version. But Linux distributions
+routinely <strong>backport</strong> security fixes: they patch the
+vulnerable code without changing the upstream version number. The banner
+still says 8.9, the package is fixed, and only an authenticated package
+check (or the distribution's security advisory) can tell the
+difference.</p>
+<p>Greenbone makes the reliability of each result explicit with a
+<strong>Quality of Detection (QoD)</strong> value, a percentage attached
+to every result according to how the test detected it. Greenbone's
+manual lists the values; the main ones are (Greenbone AG, n.d.-a):</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>QoD</th>
+<th>Detection type</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>100%</td>
+<td>exploit</td>
+<td>Detected by an exploit, so fully verified</td>
+</tr>
+<tr class="even">
+<td>99%</td>
+<td>remote_vul</td>
+<td>Remote active check; the response clearly shows the
+vulnerability</td>
+</tr>
+<tr class="odd">
+<td>97%</td>
+<td>package</td>
+<td>Authenticated package-based check (for example on Linux)</td>
+</tr>
+<tr class="even">
+<td>97%</td>
+<td>registry</td>
+<td>Authenticated registry-based check on Windows</td>
+</tr>
+<tr class="odd">
+<td>95%</td>
+<td>remote_active</td>
+<td>Remote active check; the response shows the likely presence of the
+vulnerability or application</td>
+</tr>
+<tr class="even">
+<td>80%</td>
+<td>remote_banner</td>
+<td>Remote banner check of an application that reports its patch level
+in its version</td>
+</tr>
+<tr class="odd">
+<td>80%</td>
+<td>executable_version</td>
+<td>Authenticated check of an executable's version that reports the
+patch level</td>
+</tr>
+<tr class="even">
+<td>70%</td>
+<td>remote_analysis</td>
+<td>Remote check that performs analysis and may be unreliable depending
+on conditions</td>
+</tr>
+<tr class="odd">
+<td>50%</td>
+<td>remote_probe</td>
+<td>Remote check where intermediate systems such as firewalls may fake a
+detection</td>
+</tr>
+<tr class="even">
+<td>30%</td>
+<td>remote_banner_unreliable</td>
+<td>Remote banner check of an application that does not report its patch
+level</td>
+</tr>
+</tbody>
+</table></div>
+<p>The manual also states that, by default, only results from tests with
+a QoD of 70% or higher are displayed. That default is a sensible
+starting rule, and Lab 06 uses it: a result below the threshold is not
+planned for remediation; it goes on a <strong>re-test list</strong> to
+be confirmed by an authenticated check or by an engineer looking at the
+host.</p>
+<p>Validation is more than a QoD filter. A short checklist covers most
+cases:</p>
+<ol type="1">
+<li><strong>Is the asset what the scanner thinks it is?</strong> Check
+the IP address and hostname against the asset register. DHCP leases
+change; a "server" may now be a laptop.</li>
+<li><strong>Is the software actually installed and running?</strong> An
+authenticated check that lists the package is stronger than a
+banner.</li>
+<li><strong>Is the installed build fixed by a backport?</strong> Compare
+with the vendor's or distribution's security advisory, not with the
+upstream version number.</li>
+<li><strong>Is the vulnerable code path reachable?</strong> A library
+flaw in a function the application never calls is still worth fixing,
+but it changes urgency, and the evidence belongs in the ticket.</li>
+<li><strong>Is it a duplicate?</strong> The same flaw reported once per
+port, or once per virtual host, is one piece of work.</li>
+</ol>
+<p>Record <strong>why</strong> you accepted or rejected each finding.
+"False positive" without evidence is an opinion; "false positive:
+package build includes the vendor's backported fix per advisory
+ESL-ADV-0042, verified with <code>dpkg -l</code> on the host" is a
+finding an auditor can check. (The advisory ID in that sentence is
+fictional; on your own VM, cite the real advisory you checked.)</p>
+<h2 id="4-cvss-v40-severity-not-risk">4. CVSS v4.0: severity, not
+risk</h2>
+<p>The <strong>Common Vulnerability Scoring System (CVSS)</strong> is
+maintained by FIRST. Version 4.0 was published on 1 November 2023
+(FIRST, 2024). The specification describes CVSS as a way to capture the
+principal characteristics of a vulnerability, and states that its
+outputs include "numerical scores indicating the severity of a
+vulnerability relative to other vulnerabilities" (FIRST, 2024). Read
+that sentence carefully: CVSS measures <strong>severity relative to
+other vulnerabilities</strong>. It says nothing about how valuable your
+asset is, whether the flaw is being exploited this week, or whether a
+firewall already blocks the vulnerable port.</p>
+<p>CVSS v4.0 has four metric groups:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Group</th>
+<th>What it describes</th>
+<th>Examples of metrics</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Base</td>
+<td>Intrinsic characteristics that do not change over time or between
+environments</td>
+<td>Attack Vector (AV), Attack Complexity (AC), Attack Requirements
+(AT), Privileges Required (PR), User Interaction (UI), and impact on the
+vulnerable system (VC, VI, VA) and on subsequent systems (SC, SI,
+SA)</td>
+</tr>
+<tr class="even">
+<td>Threat</td>
+<td>How the threat changes over time</td>
+<td>Exploit Maturity (E): Attacked, Proof-of-Concept, Unreported or Not
+Defined</td>
+</tr>
+<tr class="odd">
+<td>Environmental</td>
+<td>Your environment: how much confidentiality, integrity and
+availability matter for this asset, and any differences from the base
+assumptions</td>
+<td>Security Requirements (CR, IR, AR) and Modified Base Metrics</td>
+</tr>
+<tr class="even">
+<td>Supplemental</td>
+<td>Extra context; the specification states that these metrics have no
+impact on the calculated score</td>
+<td>Safety, Automatable, Provider Urgency, Recovery, Value Density,
+Vulnerability Response Effort</td>
+</tr>
+</tbody>
+</table></div>
+<p>Version 4.0 introduced names that tell you which groups a score
+includes: <strong>CVSS-B</strong> (Base only), <strong>CVSS-BT</strong>
+(Base and Threat), <strong>CVSS-BE</strong> (Base and Environmental) and
+<strong>CVSS-BTE</strong> (all three). A score published by a vendor or
+a vulnerability database cannot include your Environmental metrics,
+because the publisher does not know your environment. The specification
+is explicit that "consumers of CVSS should enrich the Base metrics with
+Threat and Environmental metric values" (FIRST, 2024). A CVSS-B score
+sorted from high to low is therefore a list of the most severe flaws in
+the abstract, not a list of your organisation's biggest risks.</p>
+<p>The qualitative severity scale is the same shape as in earlier
+versions:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Rating</th>
+<th>CVSS v4.0 score</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>None</td>
+<td>0.0</td>
+</tr>
+<tr class="even">
+<td>Low</td>
+<td>0.1–3.9</td>
+</tr>
+<tr class="odd">
+<td>Medium</td>
+<td>4.0–6.9</td>
+</tr>
+<tr class="even">
+<td>High</td>
+<td>7.0–8.9</td>
+</tr>
+<tr class="odd">
+<td>Critical</td>
+<td>9.0–10.0</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>A note on vectors.</strong> Every CVSS score comes with a
+vector string that records each metric value, beginning with
+<code>CVSS:4.0/</code>. When a score looks surprising, read the vector,
+not just the number: a 9.3 that requires no privileges and no user
+interaction over the network is a very different engineering problem
+from a high score that needs local access. In the lab's evidence pack
+you are given the base score only, because the vulnerabilities are
+fictional.</p>
+<h2 id="5-epss-how-likely-is-exploitation">5. EPSS: how likely is
+exploitation?</h2>
+<p>The <strong>Exploit Prediction Scoring System (EPSS)</strong>, also
+maintained by FIRST, answers a different question from CVSS. FIRST
+describes EPSS as estimating "the probability that a published CVE will
+be exploited in the wild in the next 30 days" (FIRST, n.d.-a). Two
+numbers are published for each CVE:</p>
+<ul>
+<li>the <strong>EPSS score</strong>, a probability between 0 and 1
+(FIRST calls it "a calibrated probability"); and</li>
+<li>the <strong>percentile</strong>, which FIRST explains "represents
+the percent of vulnerabilities at or below this score" (FIRST,
+n.d.-b).</li>
+</ul>
+<p>The two are easy to confuse. A score of 0.05 sounds low, a five per
+cent chance in the next month, but because most CVEs have very small
+scores it can still sit at a high percentile. When you set a policy
+threshold, say which number you mean.</p>
+<p>FIRST's guidance on using EPSS makes three points every analyst
+should know (FIRST, n.d.-b):</p>
+<ol type="1">
+<li><strong>Thresholds are a trade-off.</strong> "A lower threshold
+catches more of what eventually gets exploited" but means more
+remediation work; a higher one does the reverse. FIRST calls threshold
+setting "a very localized effort". There is no universal correct
+value.</li>
+<li><strong>EPSS is not the whole picture.</strong> It is "not a
+'severity' score and not a complete risk score", and "EPSS does not know
+what is in your environment": it has no view of your assets, their
+exposure or your compensating controls.</li>
+<li><strong>Do not multiply it by CVSS.</strong> FIRST says plainly: "Do
+not multiply an EPSS score by an ordinal (such as CVSS) and think that
+produces a combined 'risk score'." A CVSS score is an ordinal ranking;
+multiplying a probability by it produces a number with no meaning.</li>
+</ol>
+<p>FIRST states that "EPSS scores are published daily" (FIRST, n.d.-d),
+and a CVE's score changes as new evidence arrives, so record the date of
+the score you used. EPSS covers published CVEs only. Configuration
+findings, such as "SMB signing not required" or "default credentials on
+a console", have no CVE and therefore no EPSS score; a prioritisation
+rule must say what happens to them. FIRST also provides an API: for
+example,
+<code>https://api.first.org/data/v1/epss?cve=&lt;CVE ID&gt;</code>
+returns the score, percentile and date for one CVE as JSON.</p>
+<h2 id="6-cisa-kev-known-exploited-so-fix-first">6. CISA KEV: known
+exploited, so fix first</h2>
+<p>EPSS predicts exploitation; the <strong>Known Exploited
+Vulnerabilities (KEV) catalog</strong> of the US Cybersecurity and
+Infrastructure Security Agency (CISA) records it. CISA adds a
+vulnerability to KEV only when three criteria are met: it has an
+assigned CVE ID; "there is reliable evidence that the vulnerability has
+been actively exploited in the wild"; and "there is a clear remediation
+action for the vulnerability, such as a vendor-provided update" (CISA,
+n.d.-a).</p>
+<p>The catalog is published as a web page and as downloadable CSV and
+JSON files. In the JSON feed each entry carries fields such as
+<code>cveID</code>, <code>dateAdded</code>, <code>dueDate</code> and
+<code>knownRansomwareCampaignUse</code>, which makes it easy to join
+with a scan export by CVE ID.</p>
+<p><strong>The federal directive behind KEV changed in 2026.</strong> On
+10 June 2026 CISA issued Binding Operational Directive (BOD) 26-04,
+<em>Prioritizing Security Updates Based on Risk</em>, which "supersedes
+and hereby revokes" BOD 22-01, the 2021 directive that created the KEV
+catalog (CISA, 2026). BOD 26-04 sets remediation timelines for US
+federal civilian agencies from four questions: whether the vulnerable
+asset is publicly exposed, whether the CVE is in the KEV catalog,
+whether an adversary can automate every step of exploitation, and
+whether exploitation gives partial or total control of the asset. Its
+most urgent tier requires action, including forensic triage, within
+three days (CISA, 2026). The directive binds US federal agencies, not a
+bank in the UAE, but its logic is worth borrowing: <strong>exposure,
+known exploitation, automation and impact</strong> together decide
+urgency, not a single score. CISA's KEV page also states that it
+"strongly recommends all stakeholders include a requirement to
+immediately address KEV catalog vulnerabilities" in their vulnerability
+management plans (CISA, n.d.-a).</p>
+<p>Two cautions apply when you use KEV:</p>
+<ul>
+<li><strong>Absence from KEV is not proof of safety.</strong> KEV lists
+vulnerabilities for which CISA has reliable evidence of exploitation and
+a clear fix. Many exploited flaws are never added, and configuration
+weaknesses never are.</li>
+<li><strong>KEV beats CVSS.</strong> A Medium-severity flaw that
+attackers are using today is more urgent than a Critical flaw that
+nobody has exploited. The Equifax case below shows what happens when a
+known, actively exploited flaw sits unpatched.</li>
+</ul>
+<h2 id="7-putting-it-together-a-prioritisation-rule">7. Putting it
+together: a prioritisation rule</h2>
+<p>Each signal answers a different question:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Signal</th>
+<th>Question it answers</th>
+<th>Blind spot</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>CVSS v4.0 base score</td>
+<td>How severe is the flaw in the abstract?</td>
+<td>Your environment; whether anyone is exploiting it</td>
+</tr>
+<tr class="even">
+<td>EPSS</td>
+<td>How likely is exploitation in the next 30 days?</td>
+<td>Your environment; configuration findings (no CVE)</td>
+</tr>
+<tr class="odd">
+<td>KEV</td>
+<td>Is it being exploited now, with a clear fix?</td>
+<td>Exploitation CISA has not confirmed; non-CVE findings</td>
+</tr>
+<tr class="even">
+<td>Asset criticality</td>
+<td>How much would compromise of this asset hurt the business?</td>
+<td>The flaw itself</td>
+</tr>
+<tr class="odd">
+<td>Exposure (internet-facing, segment)</td>
+<td>Can an attacker reach the vulnerable service?</td>
+<td>Insiders and attackers already inside</td>
+</tr>
+</tbody>
+</table></div>
+<p>A good rule combines them in a fixed order that anyone can apply and
+audit. A common shape, and the one Lab 06 uses, is a <strong>decision
+sequence</strong>:</p>
+<ol type="1">
+<li><strong>Known exploited first.</strong> If the finding is in KEV, it
+gets the highest priority, whatever its score or asset.</li>
+<li><strong>Likely exploitation next.</strong> If EPSS is at or above a
+threshold the organisation has chosen, it comes next.</li>
+<li><strong>Everything else by severity and asset.</strong> A matrix
+crosses the CVSS band with the asset's criticality, and exposure can
+move a finding up a step.</li>
+</ol>
+<p>Why a sequence and not a formula? Because a formula hides judgement
+inside arithmetic, and as FIRST warns, arithmetic on ordinal scores
+produces numbers with no meaning. A sequence keeps each decision
+visible: an engineer who asks "why is the print server's flaw a P1?"
+gets a one-line answer ("it is in KEV"), and an auditor can re-run the
+rule from the data. The rule must also say how to break ties (for
+example, asset criticality first, then CVSS score, then EPSS) and what
+to do with missing data (no EPSS, a host missing from the asset
+register).</p>
+<p><strong>Rules are policy, not physics.</strong> The threshold in a
+rule (Lab 06 uses EPSS ≥ 0.10) and the shape of the matrix are choices
+the organisation makes, writes down, and reviews against results. In
+your deliverable you will be asked to argue whether the lab's rule fits
+the bank, which is the Evaluate part of O6.2.</p>
+<p><strong>Common analyst mistakes when prioritising:</strong></p>
+<ul>
+<li>Sorting the whole report by CVSS and starting at the top.</li>
+<li>Treating EPSS percentile and EPSS score as the same number.</li>
+<li>Dropping findings with no EPSS score instead of routing them through
+the matrix.</li>
+<li>Planning low-QoD results without validating them, so the first
+engineer to log on finds nothing to fix.</li>
+<li>Ignoring findings on hosts that are not in the asset register, which
+are often the least maintained systems in the estate.</li>
+</ul>
+<h2 id="8-from-priorities-to-a-remediation-plan">8. From priorities to a
+remediation plan</h2>
+<p>A priority without a date and an owner is a wish. A remediation plan
+turns each prioritised finding into a commitment:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Field</th>
+<th>Why it matters</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Finding and asset</td>
+<td>What exactly is being fixed, and where</td>
+</tr>
+<tr class="even">
+<td>Owner</td>
+<td>The team accountable for the fix (the asset owner from the
+register), not the security team</td>
+</tr>
+<tr class="odd">
+<td>Action</td>
+<td>Patch, upgrade, configuration change or compensating control</td>
+</tr>
+<tr class="even">
+<td>Priority and SLA</td>
+<td>How fast, by policy</td>
+</tr>
+<tr class="odd">
+<td>Due date</td>
+<td>Scan date (or the date the finding was confirmed) plus the SLA</td>
+</tr>
+<tr class="even">
+<td>Change reference</td>
+<td>The change request under which the fix will be applied</td>
+</tr>
+<tr class="odd">
+<td>Verification</td>
+<td>How closure will be proved: a re-scan, an authenticated check, a
+configuration export</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Service-level agreements (SLAs)</strong> convert priorities
+into time. An organisation chooses them according to its risk appetite,
+its regulators and its operational capacity, and states them in policy.
+Lab 06 uses the bank's illustrative policy: P1 in 7 days, P2 in 14, P3
+in 30, P4 in 90 and P5 in 180. Two practical rules make SLAs work:</p>
+<ul>
+<li><strong>Start the clock at a fixed, recorded event</strong>, such as
+the scan date or the date the finding was validated. Arguments about
+when the clock started are arguments about whether the SLA was met.</li>
+<li><strong>Measure and report SLA compliance</strong>, not only open
+counts. "93% of P1 findings fixed within SLA this quarter" tells
+management more than "212 open vulnerabilities".</li>
+</ul>
+<p><strong>Group the work the way engineers do it.</strong> A plan of
+fifty separate tickets is accurate but hard to execute. Engineers patch
+by platform and by change window: one change that updates a TLS library
+on five servers is better than five changes. Keep the per-finding view
+for tracking and SLA reporting, and add a grouped view for
+scheduling.</p>
+<p><strong>Verification closes the loop.</strong> A ticket is closed
+when a re-scan or an authenticated check shows the finding gone, not
+when an engineer says the patch was applied. Patches fail to install,
+services need restarting, and old library copies survive in application
+folders.</p>
+<p><strong>Payment-card environments.</strong> If a system stores,
+processes or transmits card data, PCI DSS v4.0.1 applies and sets its
+own scanning and patching requirements, which an assessor will check
+against your records. Session 09 maps findings to PCI DSS, CBUAE
+requirements and other frameworks; for now, mark which findings sit on
+systems in card-data scope so the plan can show them.</p>
+<h2 id="9-exceptions-when-a-finding-cannot-be-fixed-in-time">9.
+Exceptions: when a finding cannot be fixed in time</h2>
+<p>Some findings cannot be remediated within the SLA. The vendor has not
+released a fix; the system is past the end of vendor support and the
+migration project needs a year; a patch breaks a critical application
+and the vendor's next release is months away. An <strong>exception
+process</strong> handles these cases honestly instead of letting tickets
+go silently overdue.</p>
+<p>A defensible exception record contains:</p>
+<ol type="1">
+<li><strong>The finding and the reason</strong> it cannot be fixed by
+the due date, with evidence (vendor statement, project plan).</li>
+<li><strong>Compensating controls</strong> that reduce the risk in the
+meantime, for example restricting network access to the vulnerable
+service, disabling the vulnerable feature, adding detection rules for
+exploitation attempts, or isolating the host.</li>
+<li><strong>A risk owner</strong> at the right level who accepts the
+remaining risk in writing. The security team recommends; the business
+owns the risk.</li>
+<li><strong>An expiry date</strong> after which the exception lapses and
+must be re-approved. Exceptions without expiry become permanent.</li>
+<li><strong>A review trigger</strong>, such as the vendor releasing a
+fix, or the finding being added to KEV.</li>
+</ol>
+<p>Exceptions belong in reporting. Ten exceptions that each look
+reasonable can add up to a large, unmanaged risk. Lab 06 asks you to
+identify the findings that need an exception and write one exception
+record in full.</p>
+<h2 id="10-reporting-vulnerability-work">10. Reporting vulnerability
+work</h2>
+<p>This part of the session maps to CySA+ Domain 4.0 (Reporting and
+Communication). In practice the security team reports vulnerability work
+to two audiences. <strong>Engineers and asset owners</strong> need the
+plan: what, where, how and by when, grouped so they can schedule it.
+<strong>Management</strong> needs the risk picture: are the most
+dangerous findings being closed fast enough, where are the exceptions,
+which business services carry the most risk, and is the trend
+improving?</p>
+<p>Useful metrics include: the number of open findings by priority; the
+share fixed within SLA, by priority; the mean time to remediate, by
+priority; the number and age of active exceptions; and scan coverage
+(the share of registered assets scanned with credentials). Each metric
+is only as honest as its data: coverage below 100% means every other
+number is an underestimate.</p>
+<h2 id="case-study">Case study</h2>
+<p><strong>Equifax, 2017: a known, actively exploited flaw left
+unpatched (GAO-18-559).</strong> In August 2018 the US Government
+Accountability Office (GAO) published a report on the 2017 Equifax
+breach, based on Equifax's own account and its consultant's
+investigation (U.S. Government Accountability Office, 2018).</p>
+<p>According to the report, on 10 March 2017 unidentified individuals
+scanned Equifax's systems for a vulnerability in the Apache Struts Web
+Framework that the United States Computer Emergency Readiness Team had
+publicly identified two days earlier, a flaw that "would allow an
+attacker to execute commands on affected systems". They found the
+company's online dispute portal running a vulnerable version and
+confirmed that they could run commands. From 13 May 2017, attackers used
+that access to reach the portal again, found a data repository holding
+unencrypted usernames and passwords, used them to expand from 3
+databases to an additional 48 unrelated databases, and ran approximately
+9,000 queries. The attack "lasted for about 76 days before it was
+discovered", and the personal information of at least 145.5 million
+individuals was accessed (U.S. Government Accountability Office,
+2018).</p>
+<p>Equifax told GAO that the key factors were in four areas:
+identification, detection, segmentation and data governance. Two of them
+are vulnerability management failures in the plainest sense. On
+<strong>identification</strong>, the US-CERT notice was circulated to
+system administrators, but "the recipient list for the notice was
+out-of-date", so it did not reach the people responsible for patching
+the portal; and although the company "scanned the network a week after
+the Apache Struts vulnerability was identified, the scan did not detect
+the vulnerability on the online dispute portal". On
+<strong>detection</strong>, a network traffic inspection device could
+not inspect encrypted traffic because of a digital certificate that had
+expired about ten months before the breach (U.S. Government
+Accountability Office, 2018).</p>
+<p><strong>Lessons for vulnerability management:</strong></p>
+<ol type="1">
+<li><strong>Ownership is an asset-register problem.</strong> The warning
+existed; it went to an out-of-date list. Lab 06's asset register, with
+an owner for every host, is the control that fixes this, and a host
+missing from the register is a finding in its own right.</li>
+<li><strong>A clean scan is not proof of absence.</strong> The scan
+missed the vulnerable portal. Coverage, credentials and validation of
+scan results against the inventory matter as much as the scan
+itself.</li>
+<li><strong>Known exploitation overrides everything else.</strong>
+Attackers were probing for this flaw within two days of its public
+disclosure. A rule that puts exploited vulnerabilities first, with a
+short SLA and verification, is designed for exactly this situation.</li>
+</ol>
+<p><strong>Discussion.</strong> Your scan finds a flaw with a Medium
+CVSS score on an internet-facing portal, and the CVE was added to KEV
+yesterday. The system owner says it can wait for the quarterly patch
+window in seven weeks. What do you recommend, what compensating controls
+would you ask for if the patch truly cannot be applied this week, and
+who must sign the exception?</p>
+<h2 id="key-terms">Key terms</h2>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Term</th>
+<th>Definition</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Vulnerability management</td>
+<td>The continuous cycle of inventory, discovery, validation,
+prioritisation, remediation and verification</td>
+</tr>
+<tr class="even">
+<td>Authenticated (credentialed) scan</td>
+<td>A scan that logs on to the target to read installed packages,
+versions and configuration directly</td>
+</tr>
+<tr class="odd">
+<td>False positive / false negative</td>
+<td>A reported vulnerability that is not present / a real vulnerability
+the scanner missed</td>
+</tr>
+<tr class="even">
+<td>Backporting</td>
+<td>Applying a security fix to an older software version without
+changing its upstream version number</td>
+</tr>
+<tr class="odd">
+<td>Quality of Detection (QoD)</td>
+<td>Greenbone's percentage expressing how reliably a test detected a
+result</td>
+</tr>
+<tr class="even">
+<td>CVSS v4.0</td>
+<td>FIRST's scoring system for the severity of vulnerabilities; CVSS-B,
+-BT, -BE and -BTE name the metric groups included</td>
+</tr>
+<tr class="odd">
+<td>EPSS</td>
+<td>FIRST's estimate of the probability that a CVE will be exploited in
+the wild in the next 30 days</td>
+</tr>
+<tr class="even">
+<td>KEV catalog</td>
+<td>CISA's list of vulnerabilities with a CVE ID, reliable evidence of
+exploitation in the wild and a clear remediation</td>
+</tr>
+<tr class="odd">
+<td>Asset criticality</td>
+<td>How much the business depends on an asset, recorded in the asset
+register</td>
+</tr>
+<tr class="even">
+<td>SLA</td>
+<td>The maximum time allowed to remediate a finding of a given
+priority</td>
+</tr>
+<tr class="odd">
+<td>Exception (risk acceptance)</td>
+<td>A time-limited, owned decision to carry a finding past its SLA, with
+compensating controls</td>
+</tr>
+<tr class="even">
+<td>Compensating control</td>
+<td>A measure that reduces the risk of a finding that cannot yet be
+fixed</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>Vulnerability management is a cycle that starts with an asset
+inventory and ends with verified closure and honest reporting; NIST SP
+800-40 Rev. 4 frames patching as preventive maintenance.</li>
+<li>Authenticated scans see far more than remote scans; protect the scan
+account, agree scan windows and record coverage.</li>
+<li>Validate before you plan: Greenbone's QoD shows how a result was
+detected, and banner-based results are the usual source of false
+positives because of backported fixes.</li>
+<li>CVSS v4.0 measures severity relative to other vulnerabilities; a
+published score cannot include your environment, so enrich it with
+threat and environmental context.</li>
+<li>EPSS estimates the probability of exploitation in the next 30 days;
+know score from percentile, choose thresholds deliberately, and never
+multiply EPSS by CVSS.</li>
+<li>KEV lists vulnerabilities known to be exploited; it outranks CVSS,
+and absence from KEV proves nothing.</li>
+<li>A written decision sequence (KEV, then EPSS threshold, then CVSS
+band × asset criticality, with exposure and tie-breaks defined) is
+auditable and repeatable.</li>
+<li>A remediation plan gives every finding an owner, an action, an
+SLA-based due date and a verification method; exceptions need
+compensating controls, a risk owner and an expiry date.</li>
+</ul>
+<h2 id="references">References</h2>
+<p>Cybersecurity and Infrastructure Security Agency. (2026, June 10).
+<em>BOD 26-04: Prioritizing security updates based on risk</em> (Binding
+Operational Directive 26-04). Retrieved October 13, 2026, from <a
+href="https://www.cisa.gov/news-events/directives/bod-26-04-prioritizing-security-updates-based-risk">https://www.cisa.gov/news-events/directives/bod-26-04-prioritizing-security-updates-based-risk</a></p>
+<p>Cybersecurity and Infrastructure Security Agency. (n.d.-a). <em>Known
+exploited vulnerabilities</em>. Retrieved October 13, 2026, from <a
+href="https://www.cisa.gov/known-exploited-vulnerabilities">https://www.cisa.gov/known-exploited-vulnerabilities</a></p>
+<p>Cybersecurity and Infrastructure Security Agency. (n.d.-b). <em>Known
+exploited vulnerabilities catalog</em>. Retrieved October 13, 2026, from
+<a
+href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog">https://www.cisa.gov/known-exploited-vulnerabilities-catalog</a></p>
+<p>CompTIA. (n.d.). <em>CompTIA Cybersecurity Analyst (CySA+) V4</em>.
+Retrieved October 13, 2026, from <a
+href="https://www.comptia.org/en-us/certifications/cybersecurity-analyst/v4/">https://www.comptia.org/en-us/certifications/cybersecurity-analyst/v4/</a></p>
+<p>FIRST. (2024). <em>Common Vulnerability Scoring System version 4.0:
+Specification document</em> (v1.2). Forum of Incident Response and
+Security Teams. Retrieved October 13, 2026, from <a
+href="https://www.first.org/cvss/v4.0/specification-document">https://www.first.org/cvss/v4.0/specification-document</a></p>
+<p>FIRST. (n.d.-a). <em>Exploit Prediction Scoring System (EPSS)</em>.
+Forum of Incident Response and Security Teams. Retrieved October 13,
+2026, from <a
+href="https://www.first.org/epss/">https://www.first.org/epss/</a></p>
+<p>FIRST. (n.d.-b). <em>Using EPSS</em>. Forum of Incident Response and
+Security Teams. Retrieved October 13, 2026, from <a
+href="https://www.first.org/epss/using-epss">https://www.first.org/epss/using-epss</a></p>
+<p>FIRST. (n.d.-c). <em>EPSS API</em>. Forum of Incident Response and
+Security Teams. Retrieved October 13, 2026, from <a
+href="https://api.first.org/epss/">https://api.first.org/epss/</a></p>
+<p>FIRST. (n.d.-d). <em>EPSS data</em>. Forum of Incident Response and
+Security Teams. Retrieved October 13, 2026, from <a
+href="https://www.first.org/epss/data">https://www.first.org/epss/data</a></p>
+<p>Greenbone AG. (n.d.-a). <em>Reading, interpreting and exporting
+reports: Quality of Detection</em> (Greenbone Enterprise Appliance
+manual, GOS 22.04). Retrieved October 13, 2026, from <a
+href="https://docs.greenbone.net/GSM-Manual/gos-22.04/en/reports.html">https://docs.greenbone.net/GSM-Manual/gos-22.04/en/reports.html</a></p>
+<p>Greenbone AG. (n.d.-b). <em>Greenbone Community Documentation</em>.
+Retrieved October 13, 2026, from <a
+href="https://greenbone.github.io/docs/latest/">https://greenbone.github.io/docs/latest/</a></p>
+<p>Souppaya, M., &amp; Scarfone, K. (2022). <em>Guide to enterprise
+patch management planning: Preventive maintenance for technology</em>
+(NIST Special Publication 800-40 Rev. 4). National Institute of
+Standards and Technology. <a
+href="https://doi.org/10.6028/NIST.SP.800-40r4">https://doi.org/10.6028/NIST.SP.800-40r4</a></p>
+<p>U.S. Government Accountability Office. (2018). <em>Data protection:
+Actions taken by Equifax and federal agencies in response to the 2017
+breach</em> (GAO-18-559). Retrieved October 13, 2026, from <a
+href="https://www.gao.gov/products/gao-18-559">https://www.gao.gov/products/gao-18-559</a></p>
+<nav class="pn" aria-label="Lessons"><a href="S05-lab.html">← Lab 05 — PCAP, Zeek and a Sigma rule</a><a href="S06-lab.html">Lab 06 — Scan, prioritise, plan →</a></nav></main></body></html>

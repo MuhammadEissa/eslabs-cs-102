@@ -1,0 +1,86 @@
+{
+  "synthetic": true,
+  "description": "Synthetic Lab 08 evidence pack: the identity-based policy attached to the GMB-CloudOps role in the fictional Gulf Meridian Bank's AWS account 111122223333, which the cloud operations team assumes through SAML federation. No other policy, permissions boundary or service control policy applies to the role. Internal hosts are not involved; public addresses come from documentation ranges (RFC 5737), the domain is reserved (RFC 2606), the account ID and access key IDs are documentation examples, and every person and organisation is fictional.",
+  "organisation": "Gulf Meridian Bank (fictional)",
+  "roleArn": "arn:aws:iam::111122223333:role/GMB-CloudOps",
+  "policyName": "GMB-CloudOps-Permissions",
+  "policy": {
+    "Version": "2012-10-17",
+    "Statement": [
+      {
+        "Sid": "Ec2Operate",
+        "Effect": "Allow",
+        "Action": [
+          "ec2:Describe*",
+          "ec2:StartInstances",
+          "ec2:StopInstances",
+          "ec2:RebootInstances"
+        ],
+        "Resource": "*"
+      },
+      {
+        "Sid": "Monitoring",
+        "Effect": "Allow",
+        "Action": [
+          "cloudwatch:GetMetricData",
+          "cloudwatch:ListMetrics",
+          "logs:DescribeLogGroups",
+          "logs:FilterLogEvents"
+        ],
+        "Resource": "*"
+      },
+      {
+        "Sid": "ArtifactsRead",
+        "Effect": "Allow",
+        "Action": [
+          "s3:ListBucket",
+          "s3:GetObject"
+        ],
+        "Resource": [
+          "arn:aws:s3:::gmb-app-artifacts",
+          "arn:aws:s3:::gmb-app-artifacts/*"
+        ]
+      },
+      {
+        "Sid": "BucketList",
+        "Effect": "Allow",
+        "Action": "s3:ListAllMyBuckets",
+        "Resource": "*"
+      },
+      {
+        "Sid": "StorageAdmin",
+        "Effect": "Allow",
+        "Action": "s3:*",
+        "Resource": "*"
+      },
+      {
+        "Sid": "IamHelpdesk",
+        "Effect": "Allow",
+        "Action": [
+          "iam:Get*",
+          "iam:List*",
+          "iam:CreateUser",
+          "iam:AttachUserPolicy",
+          "iam:CreateAccessKey"
+        ],
+        "Resource": "*"
+      },
+      {
+        "Sid": "TrailMaintenance",
+        "Effect": "Allow",
+        "Action": [
+          "cloudtrail:DescribeTrails",
+          "cloudtrail:StartLogging",
+          "cloudtrail:StopLogging"
+        ],
+        "Resource": "*"
+      },
+      {
+        "Sid": "DenySecrets",
+        "Effect": "Deny",
+        "Action": "secretsmanager:*",
+        "Resource": "*"
+      }
+    ]
+  }
+}

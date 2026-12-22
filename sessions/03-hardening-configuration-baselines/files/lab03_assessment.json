@@ -1,0 +1,185 @@
+{
+  "synthetic": true,
+  "description": "Synthetic Lab 03 pack, part 2 of 2: one scripted assessment run of the Gulf Meridian Bank server baseline (fictional) over eight servers on 2026-09-20. Each result holds the control ID, the parsed actual value and the evidence line the check printed; actual null means the check returned no output. Internal hosts use RFC 1918 addresses. No real system, person or organisation is involved.",
+  "organisation": "Gulf Meridian Bank (fictional)",
+  "baseline_id": "GMB-SRV-BL v2.1",
+  "assessment_date": "2026-09-20",
+  "hosts": [
+    {
+      "host": "GMB-APP-01",
+      "platform": "Windows Server 2022",
+      "ip": "10.20.10.21",
+      "role": "Core banking application server",
+      "assessed_at": "2026-09-20T05:30:43Z",
+      "results": [
+        { "control": "WIN-01", "actual": 14, "evidence": "MinimumPasswordLength = 14" },
+        { "control": "WIN-02", "actual": 5, "evidence": "LockoutBadCount = 5" },
+        { "control": "WIN-03", "actual": 1, "evidence": "PasswordComplexity = 1" },
+        { "control": "WIN-04", "actual": false, "evidence": "EnableSMB1Protocol : False" },
+        { "control": "WIN-05", "actual": false, "evidence": "Guest  False" },
+        { "control": "WIN-06", "actual": "Success and Failure", "evidence": "Logon  Success and Failure" },
+        { "control": "WIN-07", "actual": "Success", "evidence": "Process Creation  Success" },
+        { "control": "WIN-08", "actual": 0, "evidence": "ProcessCreationIncludeCmdLine_Enabled : 0" },
+        { "control": "WIN-09", "actual": true, "evidence": "Domain  True" },
+        { "control": "WIN-10", "actual": 1, "evidence": "UserAuthentication : 1" },
+        { "control": "WIN-11", "actual": 5, "evidence": "MACHINE\\System\\CurrentControlSet\\Control\\Lsa\\LmCompatibilityLevel=4,5" },
+        { "control": "WIN-12", "actual": 201326592, "evidence": "MaximumSizeInBytes : 201326592" },
+        { "control": "WIN-13", "actual": 900, "evidence": "InactivityTimeoutSecs : 900" },
+        { "control": "WIN-14", "actual": false, "evidence": "Basic = false" }
+      ]
+    },
+    {
+      "host": "GMB-APP-02",
+      "platform": "Windows Server 2022",
+      "ip": "10.20.10.22",
+      "role": "Cheque-imaging application server",
+      "assessed_at": "2026-09-20T05:34:02Z",
+      "results": [
+        { "control": "WIN-01", "actual": 14, "evidence": "MinimumPasswordLength = 14" },
+        { "control": "WIN-02", "actual": 5, "evidence": "LockoutBadCount = 5" },
+        { "control": "WIN-03", "actual": 1, "evidence": "PasswordComplexity = 1" },
+        { "control": "WIN-04", "actual": true, "evidence": "EnableSMB1Protocol : True" },
+        { "control": "WIN-05", "actual": false, "evidence": "Guest  False" },
+        { "control": "WIN-06", "actual": "Success and Failure", "evidence": "Logon  Success and Failure" },
+        { "control": "WIN-07", "actual": "Success", "evidence": "Process Creation  Success" },
+        { "control": "WIN-08", "actual": 0, "evidence": "ProcessCreationIncludeCmdLine_Enabled : 0" },
+        { "control": "WIN-09", "actual": true, "evidence": "Domain  True" },
+        { "control": "WIN-10", "actual": 1, "evidence": "UserAuthentication : 1" },
+        { "control": "WIN-11", "actual": 5, "evidence": "MACHINE\\System\\CurrentControlSet\\Control\\Lsa\\LmCompatibilityLevel=4,5" },
+        { "control": "WIN-12", "actual": 201326592, "evidence": "MaximumSizeInBytes : 201326592" },
+        { "control": "WIN-13", "actual": 0, "evidence": "InactivityTimeoutSecs : 0" },
+        { "control": "WIN-14", "actual": false, "evidence": "Basic = false" }
+      ]
+    },
+    {
+      "host": "GMB-FS-01",
+      "platform": "Windows Server 2022",
+      "ip": "10.20.10.15",
+      "role": "File server",
+      "assessed_at": "2026-09-20T05:38:27Z",
+      "results": [
+        { "control": "WIN-01", "actual": 14, "evidence": "MinimumPasswordLength = 14" },
+        { "control": "WIN-02", "actual": 0, "evidence": "LockoutBadCount = 0" },
+        { "control": "WIN-03", "actual": 1, "evidence": "PasswordComplexity = 1" },
+        { "control": "WIN-04", "actual": false, "evidence": "EnableSMB1Protocol : False" },
+        { "control": "WIN-05", "actual": false, "evidence": "Guest  False" },
+        { "control": "WIN-06", "actual": "Success", "evidence": "Logon  Success" },
+        { "control": "WIN-07", "actual": "Success", "evidence": "Process Creation  Success" },
+        { "control": "WIN-08", "actual": 0, "evidence": "ProcessCreationIncludeCmdLine_Enabled : 0" },
+        { "control": "WIN-09", "actual": true, "evidence": "Domain  True" },
+        { "control": "WIN-10", "actual": 1, "evidence": "UserAuthentication : 1" },
+        { "control": "WIN-11", "actual": 5, "evidence": "MACHINE\\System\\CurrentControlSet\\Control\\Lsa\\LmCompatibilityLevel=4,5" },
+        { "control": "WIN-12", "actual": 20971520, "evidence": "MaximumSizeInBytes : 20971520" },
+        { "control": "WIN-13", "actual": 900, "evidence": "InactivityTimeoutSecs : 900" },
+        { "control": "WIN-14", "actual": false, "evidence": "Basic = false" }
+      ]
+    },
+    {
+      "host": "GMB-JMP-01",
+      "platform": "Windows Server 2022",
+      "ip": "10.20.10.40",
+      "role": "Administrator jump server",
+      "assessed_at": "2026-09-20T05:42:04Z",
+      "results": [
+        { "control": "WIN-01", "actual": 14, "evidence": "MinimumPasswordLength = 14" },
+        { "control": "WIN-02", "actual": 5, "evidence": "LockoutBadCount = 5" },
+        { "control": "WIN-03", "actual": 1, "evidence": "PasswordComplexity = 1" },
+        { "control": "WIN-04", "actual": false, "evidence": "EnableSMB1Protocol : False" },
+        { "control": "WIN-05", "actual": false, "evidence": "Guest  False" },
+        { "control": "WIN-06", "actual": "Success and Failure", "evidence": "Logon  Success and Failure" },
+        { "control": "WIN-07", "actual": "Success and Failure", "evidence": "Process Creation  Success and Failure" },
+        { "control": "WIN-08", "actual": 0, "evidence": "ProcessCreationIncludeCmdLine_Enabled : 0" },
+        { "control": "WIN-09", "actual": true, "evidence": "Domain  True" },
+        { "control": "WIN-10", "actual": 0, "evidence": "UserAuthentication : 0" },
+        { "control": "WIN-11", "actual": 5, "evidence": "MACHINE\\System\\CurrentControlSet\\Control\\Lsa\\LmCompatibilityLevel=4,5" },
+        { "control": "WIN-12", "actual": 201326592, "evidence": "MaximumSizeInBytes : 201326592" },
+        { "control": "WIN-13", "actual": 900, "evidence": "InactivityTimeoutSecs : 900" },
+        { "control": "WIN-14", "actual": true, "evidence": "Basic = true" }
+      ]
+    },
+    {
+      "host": "GMB-WEB-01",
+      "platform": "Ubuntu 24.04 LTS",
+      "ip": "10.20.20.11",
+      "role": "Internet banking web server",
+      "assessed_at": "2026-09-20T05:46:45Z",
+      "results": [
+        { "control": "LNX-01", "actual": "no", "evidence": "permitrootlogin no" },
+        { "control": "LNX-02", "actual": "no", "evidence": "passwordauthentication no" },
+        { "control": "LNX-03", "actual": 6, "evidence": "maxauthtries 6" },
+        { "control": "LNX-04", "actual": 0, "evidence": "net.ipv4.ip_forward = 0" },
+        { "control": "LNX-05", "actual": 2, "evidence": "kernel.randomize_va_space = 2" },
+        { "control": "LNX-06", "actual": "active", "evidence": "Status: active" },
+        { "control": "LNX-07", "actual": "enabled", "evidence": "enabled" },
+        { "control": "LNX-08", "actual": "640", "evidence": "640 root shadow" },
+        { "control": "LNX-09", "actual": 1, "evidence": "APT::Periodic::Unattended-Upgrade \"1\";" },
+        { "control": "LNX-10", "actual": 14, "evidence": "minlen = 14" },
+        { "control": "LNX-11", "actual": "no", "evidence": "x11forwarding no" },
+        { "control": "LNX-12", "actual": "yes", "evidence": "NTPSynchronized=yes" }
+      ]
+    },
+    {
+      "host": "GMB-WEB-02",
+      "platform": "Ubuntu 24.04 LTS",
+      "ip": "10.20.20.12",
+      "role": "Internet banking web server",
+      "assessed_at": "2026-09-20T05:50:28Z",
+      "results": [
+        { "control": "LNX-01", "actual": "yes", "evidence": "permitrootlogin yes" },
+        { "control": "LNX-02", "actual": "yes", "evidence": "passwordauthentication yes" },
+        { "control": "LNX-03", "actual": 6, "evidence": "maxauthtries 6" },
+        { "control": "LNX-04", "actual": 0, "evidence": "net.ipv4.ip_forward = 0" },
+        { "control": "LNX-05", "actual": 2, "evidence": "kernel.randomize_va_space = 2" },
+        { "control": "LNX-06", "actual": "inactive", "evidence": "Status: inactive" },
+        { "control": "LNX-07", "actual": "enabled", "evidence": "enabled" },
+        { "control": "LNX-08", "actual": "640", "evidence": "640 root shadow" },
+        { "control": "LNX-09", "actual": 1, "evidence": "APT::Periodic::Unattended-Upgrade \"1\";" },
+        { "control": "LNX-10", "actual": 14, "evidence": "minlen = 14" },
+        { "control": "LNX-11", "actual": "yes", "evidence": "x11forwarding yes" },
+        { "control": "LNX-12", "actual": "yes", "evidence": "NTPSynchronized=yes" }
+      ]
+    },
+    {
+      "host": "GMB-LOG-01",
+      "platform": "Ubuntu 24.04 LTS",
+      "ip": "10.20.10.50",
+      "role": "Central syslog collector",
+      "assessed_at": "2026-09-20T05:54:29Z",
+      "results": [
+        { "control": "LNX-01", "actual": "no", "evidence": "permitrootlogin no" },
+        { "control": "LNX-02", "actual": "no", "evidence": "passwordauthentication no" },
+        { "control": "LNX-03", "actual": 6, "evidence": "maxauthtries 6" },
+        { "control": "LNX-04", "actual": 0, "evidence": "net.ipv4.ip_forward = 0" },
+        { "control": "LNX-05", "actual": 2, "evidence": "kernel.randomize_va_space = 2" },
+        { "control": "LNX-06", "actual": "active", "evidence": "Status: active" },
+        { "control": "LNX-07", "actual": null, "evidence": null, "error": "check returned no output" },
+        { "control": "LNX-08", "actual": "644", "evidence": "644 root shadow" },
+        { "control": "LNX-09", "actual": 1, "evidence": "APT::Periodic::Unattended-Upgrade \"1\";" },
+        { "control": "LNX-10", "actual": 14, "evidence": "minlen = 14" },
+        { "control": "LNX-11", "actual": "no", "evidence": "x11forwarding no" },
+        { "control": "LNX-12", "actual": "no", "evidence": "NTPSynchronized=no" }
+      ]
+    },
+    {
+      "host": "GMB-BLD-01",
+      "platform": "Ubuntu 24.04 LTS",
+      "ip": "10.20.10.60",
+      "role": "Container build server",
+      "assessed_at": "2026-09-20T05:58:09Z",
+      "results": [
+        { "control": "LNX-01", "actual": "no", "evidence": "permitrootlogin no" },
+        { "control": "LNX-02", "actual": "no", "evidence": "passwordauthentication no" },
+        { "control": "LNX-03", "actual": 6, "evidence": "maxauthtries 6" },
+        { "control": "LNX-04", "actual": 1, "evidence": "net.ipv4.ip_forward = 1" },
+        { "control": "LNX-05", "actual": 2, "evidence": "kernel.randomize_va_space = 2" },
+        { "control": "LNX-06", "actual": "active", "evidence": "Status: active" },
+        { "control": "LNX-07", "actual": "enabled", "evidence": "enabled" },
+        { "control": "LNX-08", "actual": "640", "evidence": "640 root shadow" },
+        { "control": "LNX-09", "actual": 0, "evidence": "APT::Periodic::Unattended-Upgrade \"0\";" },
+        { "control": "LNX-10", "actual": 8, "evidence": "minlen = 8" },
+        { "control": "LNX-11", "actual": "no", "evidence": "x11forwarding no" },
+        { "control": "LNX-12", "actual": "yes", "evidence": "NTPSynchronized=yes" }
+      ]
+    }
+  ]
+}

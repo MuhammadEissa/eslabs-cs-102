@@ -1,0 +1,854 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Session 04 notes | Cybersecurity 102</title><meta name="description" content="Session 04: Security Monitoring &amp; Log Analysis"><link rel="icon" href="../assets/icon.png"><link rel="stylesheet" href="../assets/read.css"></head><body><div class="bar"><div><a href="../index.html">Cybersecurity 102</a><a href="https://github.com/MuhammadEissa/eslabs-cs-102/blob/main/sessions/04-security-monitoring-log-analysis/notes.md">View on GitHub</a></div></div><main><p class="ses">Session 04: Security Monitoring &amp; Log Analysis</p><h1>Session 04 notes</h1><h2 id="learning-objectives">Learning objectives</h2>
+<p>By the end of the session, the learner will be able to:</p>
+<ul>
+<li><strong>O4.1 — Write SPL searches that detect brute-force logons and
+suspicious process creation in BOTSv3</strong> (Apply).</li>
+<li><strong>O4.2 — Correlate Windows Security, Sysmon and firewall
+events to reconstruct an attacker's actions</strong> (Analyse).</li>
+<li><strong>O4.3 — Triage SIEM alerts as true or false positive with a
+written justification</strong> (Evaluate).</li>
+</ul>
+<p><strong>Alignment.</strong> NICE Framework Work Role PD-WRL-001
+Defensive Cybersecurity · CompTIA CySA+ CS0-004 Domain 1.0 Security
+Operations, used as the reference blueprint (this course is not CySA+
+exam preparation) · NIST CSF 2.0 Detect function: DE.CM Continuous
+Monitoring and DE.AE Adverse Event Analysis (NIST, 2024) · MITRE
+ATT&amp;CK v19: T1110 Brute Force and T1059.001 Command and Scripting
+Interpreter: PowerShell.</p>
+<p><strong>Where this session sits.</strong> In Cybersecurity 101 you
+met the SIEM pipeline, a handful of Windows event IDs and your first SPL
+searches on a single Linux log. This session moves from "can I find the
+failed logons?" to the questions a working analyst is paid to answer:
+which failures matter, what ran on the host afterwards, how the host and
+network evidence fit together, and whether the alert in front of you
+deserves escalation. The lab uses Splunk with the BOTSv3 dataset, or a
+synthetic evidence pack with the same field names if you have no
+Splunk.</p>
+<h2 id="1-from-log-sources-to-detections">1. From log sources to
+detections</h2>
+<p>A detection is only as good as the data under it. Before writing a
+single search, a defender needs to know which sources exist, what each
+one can and cannot say, and where the gaps are. The table below lists
+the sources this session uses and the question each one answers
+best.</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Source</th>
+<th>Where it is written</th>
+<th>Answers</th>
+<th>Blind spots</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Windows Security log (4624, 4625, 4688)</td>
+<td>The computer where the logon or process happened; for a network
+logon, the server that was logged on <strong>to</strong></td>
+<td>Who authenticated, how (logon type), from which address; which
+processes started</td>
+<td>Command lines only if a policy enables them; no parent command
+line</td>
+</tr>
+<tr class="even">
+<td>Sysmon (Event IDs 1, 3, 22)</td>
+<td>Each endpoint where the Sysmon service is installed</td>
+<td>Process creation with full command lines and hashes; network
+connections per process; DNS queries per process</td>
+<td>Only on hosts where it is deployed and configured; network events
+are off by default</td>
+</tr>
+<tr class="odd">
+<td>Network sensors (Splunk Stream, Zeek, firewalls)</td>
+<td>Sensor or firewall that saw the traffic</td>
+<td>Which internal address talked to which destination, and which names
+it looked up</td>
+<td>Encrypted payloads; traffic that never crosses the sensor</td>
+</tr>
+</tbody>
+</table></div>
+<p>Three habits follow from this table.</p>
+<ol type="1">
+<li><strong>Discover before you hunt.</strong> List what the index
+actually holds (sourcetypes, event codes, field names) before trusting
+any result. A search that returns nothing may mean "no attack" or may
+mean "no data", and only discovery tells them apart. Lab 4 makes this
+Steps 1 and 2.</li>
+<li><strong>Know where an event is logged.</strong> A failed network
+logon from a workstation to a file server is recorded on the file
+server, with the workstation's address in the event. If you search only
+the workstation's own logs, you will not find it.</li>
+<li><strong>Write coverage down.</strong> In the lab pack, Sysmon runs
+on workstations only, while servers rely on the Windows Security log.
+That is common in real estates, and it shapes what you can prove on each
+host.</li>
+</ol>
+<h2 id="2-windows-security-events-that-matter-for-this-session">2.
+Windows Security events that matter for this session</h2>
+<p>Windows writes thousands of event types. Three carry most of the
+weight in authentication and execution hunts.</p>
+<p><strong>4624 — An account was successfully logged on. 4625 — An
+account failed to log on.</strong> Both events describe two accounts:
+the <strong>subject</strong>, the account that reported or requested the
+logon (often the computer itself, or a null value for network logons),
+and the <strong>target</strong>, the account being logged on to.
+Microsoft's documentation for 4625 lists them under "Subject" and
+"Account For Which Logon Failed" (Microsoft, 2026a). The Splunk Windows
+add-on extracts both names into the one field <code>Account_Name</code>,
+so the field holds two values, subject first and target second (field
+extraction varies by add-on version, which is why Lab 4 checks fields on
+your build in Step 2). That is why the lab uses
+<code>mvindex(Account_Name, -1)</code>: index −1 is the last value, the
+target. Counting the first value would count the computer or the null
+subject, not the user under attack.</p>
+<p>The logon type tells you <strong>how</strong> the logon was attempted
+(Microsoft, 2026a):</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Logon type</th>
+<th>Name</th>
+<th>Typical meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>2</td>
+<td>Interactive</td>
+<td>Someone at the keyboard of this computer</td>
+</tr>
+<tr class="even">
+<td>3</td>
+<td>Network</td>
+<td>Access from the network, for example a file share</td>
+</tr>
+<tr class="odd">
+<td>4</td>
+<td>Batch</td>
+<td>Scheduled task</td>
+</tr>
+<tr class="even">
+<td>5</td>
+<td>Service</td>
+<td>A service started by the Service Control Manager</td>
+</tr>
+<tr class="odd">
+<td>7</td>
+<td>Unlock</td>
+<td>The workstation was unlocked</td>
+</tr>
+<tr class="even">
+<td>10</td>
+<td>RemoteInteractive</td>
+<td>Remote Desktop</td>
+</tr>
+<tr class="odd">
+<td>11</td>
+<td>CachedInteractive</td>
+<td>Logon with cached domain credentials</td>
+</tr>
+</tbody>
+</table></div>
+<p>The status and sub-status codes on a 4625 say <strong>why</strong> it
+failed. Microsoft singles out 0xC000006A ("misspelled or bad password")
+and 0xC0000064 ("misspelled or bad user account"), noting that several
+of the latter in a row can be a sign of user enumeration (Microsoft,
+2026a). The difference matters: a run of bad passwords against an
+account that exists is a guessing attack on a real target; a run of
+unknown user names means the attacker is still discovering which
+accounts exist.</p>
+<p>The source address field (<code>Source_Network_Address</code> in the
+add-on) holds the IP address the attempt came from. Microsoft notes that
+<code>::1</code> or <code>127.0.0.1</code> mean the local machine, which
+is what you see for a user typing at their own keyboard (Microsoft,
+2026a).</p>
+<p><strong>4688 — A new process has been created.</strong> This event
+records the new process, the creating process and, from Windows 10, the
+creator process name. The <strong>Process Command Line</strong> field is
+empty by default: it is filled only when the Group Policy setting
+"Include command line in process creation events" is enabled (Microsoft,
+2022). Many estates never enable it, which is one reason defenders
+deploy Sysmon.</p>
+<h2 id="3-sysmon-richer-endpoint-telemetry">3. Sysmon: richer endpoint
+telemetry</h2>
+<p>System Monitor (Sysmon) is a free Microsoft Sysinternals service and
+driver that logs selected system activity to the Windows event log under
+<code>Applications and Services Logs/Microsoft/Windows/Sysmon/Operational</code>
+(Russinovich &amp; Garnier, 2026). It does not analyse anything; it
+records. Its value is in the detail of what it records:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Sysmon Event ID</th>
+<th>Records</th>
+<th>Fields you will use</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1 — Process creation</td>
+<td>Every new process, with its full command line and the parent's
+command line</td>
+<td><code>Image</code>, <code>CommandLine</code>,
+<code>ParentImage</code>, <code>User</code>, hashes,
+<code>ProcessGuid</code></td>
+</tr>
+<tr class="even">
+<td>3 — Network connection</td>
+<td>TCP/UDP connections, each linked to the process that made it
+(disabled by default)</td>
+<td><code>Image</code>, <code>SourceIp</code>,
+<code>DestinationIp</code>, <code>DestinationPort</code></td>
+</tr>
+<tr class="odd">
+<td>22 — DNS query</td>
+<td>DNS lookups by process, successful or not</td>
+<td>Queried name, process</td>
+</tr>
+</tbody>
+</table></div>
+<p>Sysmon's documentation highlights three properties that matter to a
+hunter (Russinovich &amp; Garnier, 2026):</p>
+<ul>
+<li>It logs process creation "with full command line for both current
+and parent processes", so one event tells you both what ran and what
+started it.</li>
+<li>Process events carry a <code>ProcessGuid</code> that stays unique
+even when Windows reuses process IDs, which makes it the safest key for
+joining process and network events.</li>
+<li>Event timestamps are in UTC. When you merge Sysmon with other
+sources, convert everything to one time zone before you build a
+timeline. Analysts in the UAE work at UTC+4, so a 06:15 UTC event
+happened at 10:15 local time.</li>
+</ul>
+<p>Sysmon is driven by a configuration file with include and exclude
+rules for each event type. A noisy default configuration buries
+analysts; an over-tuned one silently drops the event you need. Treat the
+Sysmon configuration as detection content: version it, review it, and
+know what it excludes.</p>
+<h2 id="4-network-evidence-dns-and-firewall-logs">4. Network evidence:
+DNS and firewall logs</h2>
+<p>Almost every malicious download or command-and-control channel starts
+with a name lookup. DNS records are small, cheap to keep and easy to
+search, which makes them the first network source most SOCs reach for.
+In BOTSv3, Splunk Stream records DNS traffic under the sourcetype
+<code>stream:dns</code>, with the client address in <code>src_ip</code>
+and the requested name in <code>query</code> (on some builds
+<code>query{}</code>).</p>
+<p>Two patterns are worth remembering:</p>
+<ul>
+<li><strong>Rare beats frequent.</strong> A name looked up by every
+workstation every hour is almost certainly infrastructure. A name looked
+up once, by one host, seconds after a suspicious process started, is a
+lead. Sort by count ascending as often as descending.</li>
+<li><strong>Pivot on the address, then on time.</strong> Find the host's
+IP address (in this lab, from the <code>SourceIp</code> of its Sysmon
+EventCode 3 events), then list every DNS query from that address in a
+short window around the suspicious process.</li>
+</ul>
+<p><strong>Firewall logs</strong> add a view from outside the host,
+which an attacker on that host cannot easily alter. A firewall records
+each connection it allowed or blocked, with the interfaces (zones) it
+crossed, the source and destination addresses and ports, and often the
+translated address used on the internet. Three questions make firewall
+logs valuable in a hunt:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Question</th>
+<th>Why the endpoint cannot answer it alone</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Did the connection the endpoint logged actually leave the network,
+or was it blocked?</td>
+<td>The endpoint sees the attempt; only the firewall knows the
+verdict</td>
+</tr>
+<tr class="even">
+<td>What did the host do that the endpoint did not record?</td>
+<td>Sensor configurations filter events, and a compromised host can stop
+its own logging</td>
+</tr>
+<tr class="odd">
+<td>Which other internal hosts talked to the same destination?</td>
+<td>The firewall sees every host behind it, including those without
+Sysmon</td>
+</tr>
+</tbody>
+</table></div>
+<p>BOTSv3 contains Cisco ASA firewall events under the sourcetype
+<code>cisco:asa</code>, parsed by the Splunk Add-on for Cisco ASA
+(Splunk, n.d.). Lab 4 ends with a firewall pivot on the host's address,
+and the evidence pack carries ASA-style records with the field names
+<code>action</code>, <code>src_ip</code>, <code>src_port</code>,
+<code>dest_ip</code> and <code>dest_port</code>. Firewalls, proxies and
+NetFlow all answer the same join: address, port and time.</p>
+<h2 id="5-splunk-as-the-analysis-engine">5. Splunk as the analysis
+engine</h2>
+<p>Splunk stores events in <strong>indexes</strong> and labels each
+event with a <strong>sourcetype</strong> that tells it how to parse the
+data. Technology add-ons (TAs), such as the Splunk Add-on for Microsoft
+Windows and the Sysmon add-on, turn raw events into named fields and map
+them to the Common Information Model (CIM), so that different products
+can be searched with the same field names. The BOTSv3 dataset is
+distributed as a pre-indexed Splunk app, built on Splunk Enterprise
+7.1.7 with specific add-on versions, and searched with
+<code>index=botsv3 earliest=0</code> (Splunk, n.d.). Because field
+extraction depends on add-on versions, the same search can return
+different field names on a different build. That is the practical reason
+for Lab 4's field-discovery step.</p>
+<p>SPL reads left to right as a pipeline: the first part selects events,
+and each <code>|</code> passes the result to the next command. The lab
+relies on a small set of commands:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Command or function</th>
+<th>What it does in Lab 4</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>stats count BY a b</code></td>
+<td>Groups events and counts each group; <code>dc()</code> counts
+distinct values; <code>values()</code> lists them;
+<code>min()</code>/<code>max()</code> give first and last times</td>
+</tr>
+<tr class="even">
+<td><code>eval</code></td>
+<td>Creates a field, for example
+<code>target_user=mvindex(Account_Name, -1)</code></td>
+</tr>
+<tr class="odd">
+<td><code>mvindex(field, -1)</code></td>
+<td>Picks one value from a multi-value field; −1 is the last</td>
+</tr>
+<tr class="even">
+<td><code>where</code></td>
+<td>Filters on a computed condition, such as
+<code>failures &gt;= 5</code></td>
+</tr>
+<tr class="odd">
+<td><code>sort count</code> / <code>sort - count</code></td>
+<td>Ascending (rarest first) or descending order</td>
+</tr>
+<tr class="even">
+<td><code>timechart span=1h count BY x</code></td>
+<td>Counts per time bucket, for spotting bursts</td>
+</tr>
+<tr class="odd">
+<td><code>convert ctime(x)</code></td>
+<td>Turns epoch seconds into a readable time</td>
+</tr>
+<tr class="even">
+<td><code>case()</code>, <code>like()</code></td>
+<td>Labels events for a timeline according to their type</td>
+</tr>
+</tbody>
+</table></div>
+<p>A habit that saves hours: build a search one pipe at a time and look
+at the result after each step. If <code>stats</code> returns nothing,
+remove it and check that the base search returns events with the fields
+you expect.</p>
+<h2 id="6-hunting-brute-force-t1110">6. Hunting brute force (T1110)</h2>
+<p>ATT&amp;CK v19 describes <strong>T1110 Brute Force</strong> as a
+Credential Access technique with four sub-techniques: T1110.001 Password
+Guessing, T1110.002 Password Cracking, T1110.003 Password Spraying and
+T1110.004 Credential Stuffing (MITRE, n.d.-a). Only guessing, spraying
+and stuffing produce failed logons on your systems; password cracking
+happens offline on hashes the attacker has already stolen.</p>
+<p>The shapes differ, and the differences decide both the search and the
+response:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Pattern</th>
+<th>Sources</th>
+<th>Accounts</th>
+<th>Attempts per account</th>
+<th>What it says</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Guessing (T1110.001)</td>
+<td>One or few</td>
+<td>One or few</td>
+<td>Many, fast</td>
+<td>The attacker has chosen a target account</td>
+</tr>
+<tr class="even">
+<td>Spraying (T1110.003)</td>
+<td>One or many</td>
+<td>Many</td>
+<td>One or a few common passwords</td>
+<td>The attacker is avoiding lockout and hoping one user chose a weak
+password</td>
+</tr>
+<tr class="odd">
+<td>Stuffing (T1110.004)</td>
+<td>Many</td>
+<td>Many</td>
+<td>Few, with real leaked passwords</td>
+<td>The attacker holds credentials from another breach</td>
+</tr>
+<tr class="even">
+<td>User error</td>
+<td>The user's own device</td>
+<td>One</td>
+<td>A few, slow</td>
+<td>Forgotten or recently changed password</td>
+</tr>
+</tbody>
+</table></div>
+<p>MITRE's description of password spraying explains the design choice:
+spraying tries a few common passwords across many accounts "to avoid
+account lockouts that would normally occur when brute forcing a single
+account with many passwords" (MITRE, n.d.-b). The same page warns that
+spraying over LDAP or Kerberos is less likely to produce event 4625 than
+attempts over SMB, so the absence of 4625 events does not prove the
+absence of spraying (MITRE, n.d.-b). On domain controllers, Kerberos
+pre-authentication failures appear as other event IDs; check which
+authentication protocols your estate logs before you write the rule.</p>
+<p><strong>Thresholds need a time window.</strong> "Five failures" is
+meaningless without "in how long". Ten failures in a day for one user is
+a forgotten password; ten failures in a minute is a tool. Lab 4's alert
+A1 uses five failures for one account within one hour; the lab's hunt
+looks for the densest burst. When you set a threshold, test it against
+the noise you already have: how many accounts would have fired
+yesterday, and why?</p>
+<p><strong>Failures followed by a success matter most.</strong> MITRE's
+detection strategy for T1110 calls out repeated authentication failures
+followed by success from the same address or user (MITRE, n.d.-a). A
+brute-force run that never succeeds is a hardening finding; one that
+ends in a successful logon is a probable account compromise that also
+hands the attacker <strong>T1078 Valid Accounts</strong> (MITRE,
+n.d.-e). Lab 4's Step 4 finds these accounts, but read its result
+carefully: it counts every success for the account, including legitimate
+logons earlier in the day, so you must still show that a success came
+<strong>after</strong> the failures, from the <strong>same</strong>
+source.</p>
+<p><strong>Context changes the verdict.</strong> Service accounts rarely
+log on interactively and should never be locked out; a burst of failures
+against one is unusual by itself (Microsoft, 2026a). A burst from a
+workstation that is not an administrator's machine is stranger than a
+burst from a jump server. A network logon (type 3) from a user
+workstation to a file server is everyday traffic; dozens of failed ones
+for a single account within a few minutes are not.</p>
+<h2 id="7-hunting-suspicious-process-creation-t1059001">7. Hunting
+suspicious process creation (T1059.001)</h2>
+<p>Process telemetry answers the question that logon events cannot: once
+an attacker is in, what did they run? Two hunts in Lab 4 cover most of
+what a Tier 1 analyst meets.</p>
+<p><strong>Parent → child baselines.</strong> Every process has a
+parent. On a normal workstation the pairs repeat endlessly:
+<code>explorer.exe</code> starts the browser and Office applications,
+<code>services.exe</code> starts <code>svchost.exe</code>,
+<code>userinit.exe</code> starts <code>explorer.exe</code>. Counting
+pairs and sorting rarest first surfaces the exceptions. Some exceptions
+are a strong signal:</p>
+<ul>
+<li>An Office application, PDF reader or browser starting
+<code>cmd.exe</code>, <code>powershell.exe</code>,
+<code>wscript.exe</code> or <code>mshta.exe</code>. Documents do not
+normally need a shell. This is the classic sign of a malicious document
+executing, ATT&amp;CK <strong>T1204.002 User Execution: Malicious
+File</strong> (MITRE, n.d.-f).</li>
+<li>Any program running from a user-writable path (a Downloads, Temp or
+AppData folder) that normally lives under
+<code>C:\Program Files</code>.</li>
+<li>System binaries with the wrong parent, for example
+<code>svchost.exe</code> not started by <code>services.exe</code>.</li>
+</ul>
+<p>Rare is not the same as malicious. Software updaters, installers and
+yearly scripts are rare by nature. A rare pair is a lead that you
+confirm or dismiss with context: the binary's path and signer, the
+account it ran as, what it did next, and whether IT expected it.</p>
+<p><strong>Encoded PowerShell.</strong> <code>powershell.exe</code>
+accepts a command as a base64 string through the
+<code>-EncodedCommand</code> parameter. Microsoft documents it as a way
+to "submit commands to PowerShell that require complex quotation marks
+or curly braces", and specifies that the string must be UTF-16LE text
+encoded in base64 (Microsoft, 2024). Administrators and management tools
+do use it, but attackers favour it because it hides the command from
+casual reading and from naive keyword searches. ATT&amp;CK lists it
+under <strong>T1059.001 Command and Scripting Interpreter:
+PowerShell</strong>, and base64 encoding as an example of
+<strong>T1027.010 Command Obfuscation</strong> (MITRE, n.d.-c; MITRE,
+n.d.-d). PowerShell 7's documentation lists <code>-e</code> and
+<code>-ec</code> as short aliases of <code>-EncodedCommand</code>
+(Microsoft, 2026c), and command lines often show other shortened forms
+such as <code>-enc</code>.</p>
+<p>Decoding is a two-step operation, and getting the second step wrong
+is the most common beginner mistake:</p>
+<pre class="text"><code>base64 text  --(base64 decode)--&gt;  bytes  --(read as UTF-16LE)--&gt;  readable PowerShell</code></pre>
+<p>If you decode the bytes as UTF-8 or ASCII you will see the command
+with a null character between every letter. In CyberChef, use "From
+Base64" then "Decode text" with UTF-16LE; in PowerShell,
+<code>[System.Text.Encoding]::Unicode.GetString([System.Convert]::FromBase64String('...'))</code>,
+because "Unicode" in .NET means UTF-16LE. Never run the decoded text,
+and decode on your own machine, not in an online tool, because the
+command may contain internal names or credentials.</p>
+<p>Once decoded, read the command for intent. A common pattern is a
+<strong>download cradle</strong>: PowerShell creates a web client,
+downloads a script and executes it in memory. ATT&amp;CK's page for
+<strong>T1105 Ingress Tool Transfer</strong> gives
+<code>IEX(New-Object Net.WebClient).downloadString()</code> as an
+example of how adversaries download tools with PowerShell (MITRE,
+n.d.-g). A cradle that reaches out to an unfamiliar external address
+from an ordinary user workstation is a strong true-positive signal; the
+same pattern pointing at an internal software repository may be an
+administrator's deployment script, which you confirm with IT.</p>
+<p><strong>Beware the lazy wildcard.</strong> Lab 4's Step 6 searches
+<code>CommandLine="*-enc*"</code>. That catches <code>-enc</code> and
+<code>-EncodedCommand</code>, but it also matches any other parameter
+that starts with those letters. Every hit must be checked by eye: is
+there really a long base64 argument after the parameter? A rule that
+cannot tell the difference will produce false positives, and the fix is
+to tighten the pattern, not to ignore the alert type.</p>
+<p><strong>Other telemetry for the same question.</strong> When
+PowerShell Script Block Logging is enabled, PowerShell records the
+content of every script block it processes as event 4104 in its
+Operational log (Microsoft, 2026b). That complements the process command
+line, which for an encoded command shows only base64.</p>
+<h2 id="8-correlation-from-isolated-events-to-a-host-timeline">8.
+Correlation: from isolated events to a host timeline</h2>
+<p>Single events rarely prove anything. An encoded command proves
+PowerShell ran; a burst of failed logons proves someone guessed
+passwords. Together, on the same host and within the same half hour,
+they can tell a story. For example: a spreadsheet application starts
+<code>mshta.exe</code>, the workstation looks up a domain no other host
+has ever asked for, a new process connects to an external address on an
+unusual port, and an hour later the same workstation logs on with Remote
+Desktop to a server its user has never used. Each event alone is
+ambiguous; the sequence is not.</p>
+<p>Correlation needs <strong>join keys</strong>. The useful ones, from
+strongest to weakest:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Key</th>
+<th>Joins</th>
+<th>Watch out for</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>ProcessGuid</code></td>
+<td>Sysmon process and network events of one process</td>
+<td>Only within Sysmon</td>
+</tr>
+<tr class="even">
+<td>Host name</td>
+<td>Events written on the same computer</td>
+<td>Network logons are written on the target, not the source</td>
+</tr>
+<tr class="odd">
+<td>IP address</td>
+<td>A host's Sysmon network events, its DNS queries, firewall records
+(<code>src_ip</code>, <code>dest_ip</code>) and logon events on other
+servers (<code>Source_Network_Address</code>)</td>
+<td>DHCP changes, NAT and VPN pools</td>
+</tr>
+<tr class="even">
+<td>Account</td>
+<td>Logons and processes of one user</td>
+<td>Shared and service accounts</td>
+</tr>
+<tr class="odd">
+<td>Time</td>
+<td>Everything</td>
+<td>Time zones and clock drift; always normalise to UTC</td>
+</tr>
+</tbody>
+</table></div>
+<p>A good timeline is short and sourced. For each line, give the time
+(one time zone), the evidence source, what happened, and the ATT&amp;CK
+technique it represents:</p>
+<pre class="text"><code>&lt;time UTC&gt; · &lt;source&gt;          · &lt;what happened&gt;                          · &lt;ATT&amp;CK ID name&gt;
+&lt;time UTC&gt; · Sysmon EventCode 1 · &lt;parent&gt; started &lt;child&gt; with &lt;command&gt; · &lt;technique&gt;
+&lt;time UTC&gt; · stream:dns         · &lt;host IP&gt; looked up &lt;rare name&gt;          · &lt;technique&gt;</code></pre>
+<p>Five well-chosen lines beat fifty raw events. They let a Tier 2
+responder understand the incident in a minute and check every claim
+against the evidence.</p>
+<h2 id="9-alert-triage-from-verdict-to-action">9. Alert triage: from
+verdict to action</h2>
+<p>Triage turns an alert into a decision. A Tier 1 analyst does not need
+to finish the investigation; they need to decide, with evidence, whether
+it deserves one. This course uses four outcome classes:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Class</th>
+<th>The rule fired?</th>
+<th>What actually happened</th>
+<th>Typical action</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>True positive</td>
+<td>Yes</td>
+<td>The malicious or unauthorised activity the rule targets</td>
+<td>Escalate with evidence, scope and severity</td>
+</tr>
+<tr class="even">
+<td>Benign true positive</td>
+<td>Yes</td>
+<td>Real activity matching the rule's logic, but authorised or
+harmless</td>
+<td>Close with justification; consider a documented exception</td>
+</tr>
+<tr class="odd">
+<td>False positive</td>
+<td>Yes</td>
+<td>Not the activity the rule is meant to detect (bad logic, bad
+parsing, wrong field)</td>
+<td>Close and tune the rule</td>
+</tr>
+<tr class="even">
+<td>False negative</td>
+<td>No</td>
+<td>Malicious activity the rule missed</td>
+<td>Found by hunting; fix the rule or the data</td>
+</tr>
+</tbody>
+</table></div>
+<p>The distinction between a benign true positive and a false positive
+matters for <strong>tuning</strong>. A benign true positive says the
+rule works but the environment has a known-good case worth an exception
+(with an owner and a review date). A false positive says the rule logic
+itself is wrong and must change. Mixing them up leads to the worst kind
+of tuning: exceptions that hide real attacks, or rules left broken
+because "it is always that script".</p>
+<p>A defensible triage write-up has the same parts every time, and Lab
+4's template enforces them:</p>
+<ol type="1">
+<li><strong>Classification</strong> with a one-sentence reason.</li>
+<li><strong>At least two independent pieces of evidence</strong>, each
+with the query that produced it. One piece of evidence is an opinion;
+two that agree is a finding.</li>
+<li><strong>Scope</strong>: hosts, accounts and the time window
+affected.</li>
+<li><strong>ATT&amp;CK technique</strong> (checked on attack.mitre.org,
+not from memory).</li>
+<li><strong>Severity and escalation decision</strong>: escalate to Tier
+2, close, or tune the rule.</li>
+<li><strong>Next action</strong>: what you would do or ask for next
+(isolate the host, reset the account, ask IT about the updater, rewrite
+the rule).</li>
+</ol>
+<p>Evidence that contradicts your own classification is worse than no
+evidence. If you call an alert a false positive, your evidence must show
+why the activity is not what the rule targets; if you call it a true
+positive, it must show the malicious step, not just the rule match.</p>
+<h2 id="case-study">Case study</h2>
+<p><strong>Brute force and credential access against critical
+infrastructure (CISA advisory AA24-290A, 2024).</strong> On 16 October
+2024, the FBI, CISA, NSA, the Communications Security Establishment
+Canada, the Australian Federal Police and the Australian Signals
+Directorate's Australian Cyber Security Centre published a joint
+advisory on Iranian cyber actors targeting organisations in healthcare
+and public health, government, information technology, engineering and
+energy (CISA et al., 2024).</p>
+<p>According to the advisory, since October 2023 the actors "have used
+brute force, such as password spraying, and multifactor authentication
+(MFA) 'push bombing'" to compromise user accounts, then modified MFA
+registrations to keep their access. Once inside, they moved through and
+explored the networks with ordinary tools: PowerShell queries against
+Active Directory, an open-source password-spraying script, built-in
+Windows commands such as <code>nltest</code>, and RDP. The advisory
+records that "in one instance, the actors used Microsoft Word to open
+PowerShell to launch the RDP binary mstsc.exe". The authoring agencies
+assess that the actors aim to obtain credentials and network information
+that can be sold to enable access for cybercriminals (CISA et al.,
+2024). The advisory maps the activity to ATT&amp;CK techniques including
+T1110, T1110.003, T1078 and T1059.001.</p>
+<p>The advisory's detection guidance reads like a summary of this
+session. It recommends reviewing authentication logs for failed logons
+on valid accounts and for "multiple, failed authentication attempts
+across all accounts"; looking for one IP used for multiple accounts,
+excluding expected logins; and looking for "impossible travel", while
+noting that VPN use can make legitimate users look like impossible
+travellers (CISA et al., 2024).</p>
+<p><strong>Lessons for security operations:</strong></p>
+<ol type="1">
+<li><strong>Failed logons are an early warning, not noise.</strong>
+Spraying is quiet by design: few attempts per account, spread across
+many accounts. Only an aggregate view by source and by time reveals it,
+which is exactly what Lab 4's Step 3 builds.</li>
+<li><strong>Living-off-the-land tools need process baselines.</strong>
+None of the post-compromise tools in the advisory is malware in itself.
+Word starting PowerShell is visible only to a defender who knows that
+the pair is abnormal, the hunt in Step 5.</li>
+<li><strong>Detection guidance includes its own false
+positives.</strong> The advisory itself warns that impossible-travel
+logic misfires on VPN users. A rule is never finished: triage feeds
+tuning.</li>
+</ol>
+<p><strong>Discussion.</strong> Your SIEM shows twelve accounts with two
+failed logons each from one external address within twenty minutes, and
+no successes. Which ATT&amp;CK sub-technique fits, what would make you
+escalate it, and what evidence would you gather before closing it?</p>
+<h2 id="key-terms">Key terms</h2>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Term</th>
+<th>Definition</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Sourcetype</td>
+<td>Splunk's label for the format of an event, which decides how it is
+parsed</td>
+</tr>
+<tr class="even">
+<td>Technology add-on (TA)</td>
+<td>A Splunk package that extracts fields from one product's data and
+maps them to the CIM</td>
+</tr>
+<tr class="odd">
+<td>Multi-value field</td>
+<td>A field holding several values in one event, such as subject and
+target <code>Account_Name</code></td>
+</tr>
+<tr class="even">
+<td>Logon type</td>
+<td>The number in 4624/4625 that says how a logon was attempted (2
+interactive, 3 network, 10 Remote Desktop)</td>
+</tr>
+<tr class="odd">
+<td>Sysmon</td>
+<td>Microsoft Sysinternals service that logs process, network and other
+activity to the Windows event log</td>
+</tr>
+<tr class="even">
+<td>Parent → child pair</td>
+<td>The process that started a process, and the process it started; the
+unit of process baselining</td>
+</tr>
+<tr class="odd">
+<td>Encoded command</td>
+<td>A PowerShell command passed as base64 of UTF-16LE text through
+<code>-EncodedCommand</code></td>
+</tr>
+<tr class="even">
+<td>Download cradle</td>
+<td>A short command that downloads code and runs it, often in
+memory</td>
+</tr>
+<tr class="odd">
+<td>Brute force / password spraying</td>
+<td>Many guesses against one account / a few common guesses against many
+accounts</td>
+</tr>
+<tr class="even">
+<td>Correlation</td>
+<td>Joining events from different sources on host, address, account,
+process and time</td>
+</tr>
+<tr class="odd">
+<td>True positive / benign true positive / false positive / false
+negative</td>
+<td>Correct alert on malicious activity / correct alert on authorised
+activity / alert on activity the rule should not match / missed
+malicious activity</td>
+</tr>
+<tr class="even">
+<td>Triage</td>
+<td>The first, evidence-based decision on an alert: escalate, close or
+tune</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>Discover the data before you hunt: sourcetypes, event codes and
+field names change with add-on versions, and "no results" can mean "no
+data".</li>
+<li>4624 and 4625 carry a subject and a target account; use the target,
+read the logon type and the failure codes, and remember that network
+logons are written on the target server.</li>
+<li>Firewall logs confirm whether connections left the network and
+record traffic the endpoint did not log; in BOTSv3 they are the
+<code>cisco:asa</code> sourcetype.</li>
+<li>Sysmon adds full command lines, parent processes, per-process
+network connections and a stable process GUID; its timestamps are
+UTC.</li>
+<li>Brute force shows as many failures on one account; spraying as few
+failures on many; the alert that matters most is failures followed by a
+success from the same source.</li>
+<li>Rare parent → child pairs and encoded PowerShell are leads; decode
+base64 as UTF-16LE, read the intent, never run it, and check every
+wildcard hit by eye.</li>
+<li>Correlate on address, host, account, process and time to build a
+short, sourced timeline mapped to ATT&amp;CK.</li>
+<li>Triage classifies with two pieces of evidence, a next action and a
+tuning decision; benign true positives and false positives lead to
+different fixes.</li>
+</ul>
+<h2 id="references">References</h2>
+<p>CISA, FBI, NSA, Communications Security Establishment Canada,
+Australian Federal Police, &amp; Australian Signals Directorate's
+Australian Cyber Security Centre. (2024, October 16). <em>Iranian cyber
+actors' brute force and credential access activity compromises critical
+infrastructure organizations</em> (Cybersecurity Advisory AA24-290A).
+Cybersecurity and Infrastructure Security Agency. Retrieved October 13,
+2026, from <a
+href="https://www.cisa.gov/news-events/cybersecurity-advisories/aa24-290a">https://www.cisa.gov/news-events/cybersecurity-advisories/aa24-290a</a></p>
+<p>CompTIA. (n.d.). <em>CompTIA Cybersecurity Analyst (CySA+) V4</em>.
+Retrieved October 13, 2026, from <a
+href="https://www.comptia.org/en-us/certifications/cybersecurity-analyst/v4/">https://www.comptia.org/en-us/certifications/cybersecurity-analyst/v4/</a></p>
+<p>Microsoft. (2022). <em>4688(S): A new process has been created</em>.
+Microsoft Learn. Retrieved October 13, 2026, from <a
+href="https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4688">https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4688</a></p>
+<p>Microsoft. (2024). <em>about_PowerShell_exe</em> (PowerShell 5.1).
+Microsoft Learn. Retrieved October 13, 2026, from <a
+href="https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_powershell_exe?view=powershell-5.1">https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_powershell_exe?view=powershell-5.1</a></p>
+<p>Microsoft. (2026a). <em>4625(F): An account failed to log on</em>.
+Microsoft Learn. Retrieved October 13, 2026, from <a
+href="https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4625">https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4625</a></p>
+<p>Microsoft. (2026b). <em>about_Logging_Windows</em>. Microsoft Learn.
+Retrieved October 13, 2026, from <a
+href="https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_logging_windows">https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_logging_windows</a></p>
+<p>Microsoft. (2026c). <em>about_Pwsh</em> (PowerShell 7.6). Microsoft
+Learn. Retrieved October 13, 2026, from <a
+href="https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_pwsh">https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_pwsh</a></p>
+<p>MITRE. (n.d.-a). <em>Brute force (T1110)</em>. MITRE ATT&amp;CK v19.
+Retrieved October 13, 2026, from <a
+href="https://attack.mitre.org/techniques/T1110/">https://attack.mitre.org/techniques/T1110/</a></p>
+<p>MITRE. (n.d.-b). <em>Brute force: Password spraying (T1110.003)</em>.
+MITRE ATT&amp;CK v19. Retrieved October 13, 2026, from <a
+href="https://attack.mitre.org/techniques/T1110/003/">https://attack.mitre.org/techniques/T1110/003/</a></p>
+<p>MITRE. (n.d.-c). <em>Command and scripting interpreter: PowerShell
+(T1059.001)</em>. MITRE ATT&amp;CK v19. Retrieved October 13, 2026, from
+<a
+href="https://attack.mitre.org/techniques/T1059/001/">https://attack.mitre.org/techniques/T1059/001/</a></p>
+<p>MITRE. (n.d.-d). <em>Obfuscated files or information: Command
+obfuscation (T1027.010)</em>. MITRE ATT&amp;CK v19. Retrieved October
+13, 2026, from <a
+href="https://attack.mitre.org/techniques/T1027/010/">https://attack.mitre.org/techniques/T1027/010/</a></p>
+<p>MITRE. (n.d.-e). <em>Valid accounts (T1078)</em>. MITRE ATT&amp;CK
+v19. Retrieved October 13, 2026, from <a
+href="https://attack.mitre.org/techniques/T1078/">https://attack.mitre.org/techniques/T1078/</a></p>
+<p>MITRE. (n.d.-f). <em>User execution: Malicious file (T1204.002)</em>.
+MITRE ATT&amp;CK v19. Retrieved October 13, 2026, from <a
+href="https://attack.mitre.org/techniques/T1204/002/">https://attack.mitre.org/techniques/T1204/002/</a></p>
+<p>MITRE. (n.d.-g). <em>Ingress tool transfer (T1105)</em>. MITRE
+ATT&amp;CK v19. Retrieved October 13, 2026, from <a
+href="https://attack.mitre.org/techniques/T1105/">https://attack.mitre.org/techniques/T1105/</a></p>
+<p>National Institute of Standards and Technology. (2024). <em>The NIST
+Cybersecurity Framework (CSF) 2.0</em> (NIST CSWP 29). <a
+href="https://doi.org/10.6028/NIST.CSWP.29">https://doi.org/10.6028/NIST.CSWP.29</a></p>
+<p>Russinovich, M., &amp; Garnier, T. (2026, September 10).
+<em>Sysmon</em> [Computer software documentation]. Microsoft
+Sysinternals. Retrieved October 13, 2026, from <a
+href="https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon">https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon</a></p>
+<p>Splunk. (n.d.). <em>Boss of the SOC (BOTS) dataset version 3</em>
+[Data set]. GitHub. Retrieved October 13, 2026, from <a
+href="https://github.com/splunk/botsv3">https://github.com/splunk/botsv3</a></p>
+<nav class="pn" aria-label="Lessons"><a href="S03-lab.html">← Lab 03 — CIS baselines on Windows Server and Ubuntu</a><a href="S04-lab.html">Lab 04 — Splunk hunts: brute force and suspicious processes →</a></nav></main></body></html>

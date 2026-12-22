@@ -1,0 +1,845 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Session 09 notes | Cybersecurity 102</title><meta name="description" content="Session 09: GRC in Practice &amp; Reporting"><link rel="icon" href="../assets/icon.png"><link rel="stylesheet" href="../assets/read.css"></head><body><div class="bar"><div><a href="../index.html">Cybersecurity 102</a><a href="https://github.com/MuhammadEissa/eslabs-cs-102/blob/main/sessions/09-grc-in-practice-reporting/notes.md">View on GitHub</a></div></div><main><p class="ses">Session 09: GRC in Practice &amp; Reporting</p><h1>Session 09 notes</h1><h2 id="learning-objectives">Learning objectives</h2>
+<p>By the end of the session, the learner will be able to:</p>
+<ul>
+<li><strong>O9.1 — Conduct a qualitative risk assessment on a scenario
+asset register</strong> (Apply).</li>
+<li><strong>O9.2 — Map technical findings to NIST CSF 2.0 subcategories
+and to CBUAE ISR / ADHICS / UAE PDPL requirements</strong>
+(Analyse).</li>
+<li><strong>O9.3 — Write a one-page executive risk and incident report
+with metrics (MTTD, MTTR)</strong> (Create).</li>
+</ul>
+<p><strong>Alignment.</strong> NICE Framework Work Role OG-WRL-012
+Security Control Assessment · CompTIA CySA+ CS0-004 Domains 2.0
+Vulnerability Management and 4.0 Reporting and Communication, used as
+the reference blueprint (this course is not CySA+ exam preparation) ·
+NIST CSF 2.0 Govern and Identify functions: GV.RM-06 (a standardised
+method for calculating and prioritising cybersecurity risks), ID.RA-04,
+ID.RA-05 and ID.RA-06 (likelihood, impact, risk and risk response),
+ID.AM-05 (assets prioritised by classification and criticality) and
+GV.OC-03 (legal and regulatory requirements understood and managed)
+(NIST, 2024) · Regulatory lens: the Central Bank of the UAE's
+information security requirements (called CBUAE ISR in this course),
+ADHICS, the UAE Information Assurance Standard, the UAE Personal Data
+Protection Law and PCI DSS v4.0.1.</p>
+<p><strong>Where this session sits.</strong> The first eight sessions
+produced technical findings: baseline drift in Session 03, brute force
+and suspicious processes in Session 04, beaconing in Session 05, scan
+results in Session 06, an incident timeline in Session 07, and an
+identity compromise in Session 08. A bank's board cannot act on forty
+findings written in analysts' language. This session teaches the work
+that turns them into decisions: scoring each finding as a risk with a
+stated method, mapping it to the frameworks and regulations the bank
+answers to, measuring how fast the SOC detects and resolves incidents,
+and writing one page that a chief executive can read in three minutes.
+It is the session where a SOC analyst starts to think like a GRC
+analyst.</p>
+<h2 id="1-from-findings-to-risk">1. From findings to risk</h2>
+<p>A <strong>finding</strong> is a fact: "the portal runs a web
+framework with a known remote code execution flaw". A
+<strong>risk</strong> is a judgement about consequences: "an attacker
+could take over the online banking portal and reach customer data, and
+that is likely because the flaw is internet-facing and being exploited
+elsewhere". The difference matters because the same finding can be a
+small risk in one place and a large one in another. An unpatched flaw on
+an isolated lobby kiosk and the same flaw on the internet banking portal
+have the same CVSS score and very different risks.</p>
+<p>The vocabulary of risk assessment is short, and the course uses it
+consistently:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Term</th>
+<th>Meaning</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Asset</td>
+<td>Something of value that must be protected: a system, a service,
+data, people</td>
+<td>The core banking system</td>
+</tr>
+<tr class="even">
+<td>Threat</td>
+<td>A potential cause of harm: an actor or an event</td>
+<td>A ransomware group</td>
+</tr>
+<tr class="odd">
+<td>Vulnerability</td>
+<td>A weakness a threat could exploit</td>
+<td>Backups never restore-tested</td>
+</tr>
+<tr class="even">
+<td>Likelihood</td>
+<td>How probable it is that the threat exploits the vulnerability in the
+period considered</td>
+<td>"Likely" or 4 on a 1–5 scale</td>
+</tr>
+<tr class="odd">
+<td>Impact</td>
+<td>How bad the consequence would be for the organisation</td>
+<td>"Severe" or 5 on a 1–5 scale</td>
+</tr>
+<tr class="even">
+<td>Risk</td>
+<td>The combination of likelihood and impact</td>
+<td>4 × 5 = 20</td>
+</tr>
+<tr class="odd">
+<td>Inherent risk</td>
+<td>The risk before the controls you are relying on</td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td>Residual risk</td>
+<td>The risk that remains with those controls in place</td>
+<td>—</td>
+</tr>
+<tr class="odd">
+<td>Risk appetite</td>
+<td>The amount and type of risk the organisation is willing to pursue or
+retain</td>
+<td>"No Critical risks open longer than 7 days"</td>
+</tr>
+</tbody>
+</table></div>
+<p>NIST CSF 2.0 expresses the same ideas as outcomes. ID.RA-04 asks that
+"potential impacts and likelihoods of threats exploiting vulnerabilities
+are identified and recorded"; ID.RA-05 that "threats, vulnerabilities,
+likelihoods, and impacts are used to understand inherent risk and inform
+risk response prioritization"; and GV.RM-06 that "a standardized method
+for calculating, documenting, categorizing, and prioritizing
+cybersecurity risks is established and communicated" (NIST, 2024). The
+last one is the reason this session spends time on method: two analysts
+scoring the same finding must reach the same score, or the ranking means
+nothing.</p>
+<p><strong>Qualitative or quantitative?</strong> A quantitative
+assessment expresses risk in money or probability, for example an
+expected annual loss. It needs loss data that most banks do not have for
+cyber events. A qualitative assessment uses ordered scales (1–5, or Low
+to Very High) with written definitions for each level. It is faster,
+easier to explain to a board, and good enough to rank findings and drive
+decisions, provided the scales are defined in writing and applied the
+same way every time. This session, like most bank risk registers, uses a
+qualitative method.</p>
+<h2 id="2-a-qualitative-risk-method-that-two-analysts-can-repeat">2. A
+qualitative risk method that two analysts can repeat</h2>
+<p>A repeatable method has four parts: an asset register, a likelihood
+scale, an impact scale and a matrix that turns the two into a band.</p>
+<p><strong>The asset register.</strong> Impact belongs to the asset, not
+to the finding. A register records, for each asset, its owner, the
+business service it supports, the classification of the data it holds
+and how quickly it must be restored after an outage (its
+<strong>recovery time objective</strong>, RTO). CSF 2.0 ID.AM-05 asks
+that "assets are prioritized based on classification, criticality,
+resources, and impact on the mission" (NIST, 2024). An asset register
+without owners is a list; with owners, it tells you who must accept or
+treat each risk.</p>
+<p><strong>Likelihood rules.</strong> Likelihood should come from facts
+you can check, not from instinct. Useful facts are:</p>
+<ul>
+<li><strong>Exposure.</strong> Can an attacker reach the weakness from
+the internet, only from inside the network, or only from a restricted
+segment?</li>
+<li><strong>Exploit status.</strong> Is the weakness being exploited by
+real attackers (for example, it is in CISA's Known Exploited
+Vulnerabilities catalogue, or it was exploited in your own incident), is
+exploit code public, or is no exploit known?</li>
+<li><strong>Compensating controls.</strong> Is there a documented
+control that makes exploitation harder, such as an isolated network, a
+jump host, or a mail filter?</li>
+</ul>
+<p>A method states how each fact moves the score, for example a base
+value for exposure, plus one for known exploitation, minus one for a
+compensating control, kept between 1 and 5.</p>
+<p><strong>Impact rules.</strong> Impact comes from the asset: how
+sensitive is its data (its classification), and how quickly must it be
+back (its RTO)? A common rule takes the worse of the two, because a
+system can matter for confidentiality, for availability or for both.
+Many banks add a rule for personal data: if the asset holds it, impact
+cannot be rated below a set level, because a breach brings regulatory,
+notification and customer consequences on top of the technical
+damage.</p>
+<p><strong>The matrix.</strong> Multiplying likelihood by impact gives a
+score from 1 to 25, and the score falls into a band. A typical
+five-by-five matrix looks like this:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Likelihood ↓ / Impact →</th>
+<th>1</th>
+<th>2</th>
+<th>3</th>
+<th>4</th>
+<th>5</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>5</strong></td>
+<td>5</td>
+<td>10</td>
+<td>15</td>
+<td>20</td>
+<td>25</td>
+</tr>
+<tr class="even">
+<td><strong>4</strong></td>
+<td>4</td>
+<td>8</td>
+<td>12</td>
+<td>16</td>
+<td>20</td>
+</tr>
+<tr class="odd">
+<td><strong>3</strong></td>
+<td>3</td>
+<td>6</td>
+<td>9</td>
+<td>12</td>
+<td>15</td>
+</tr>
+<tr class="even">
+<td><strong>2</strong></td>
+<td>2</td>
+<td>4</td>
+<td>6</td>
+<td>8</td>
+<td>10</td>
+</tr>
+<tr class="odd">
+<td><strong>1</strong></td>
+<td>1</td>
+<td>2</td>
+<td>3</td>
+<td>4</td>
+<td>5</td>
+</tr>
+</tbody>
+</table></div>
+<p>The bands are a policy decision written into the method (Lab 09 gives
+you the bank's). What matters is that they are written down before
+anyone scores a finding.</p>
+<p><strong>A worked example (not from the lab pack).</strong> A
+hospital's appointment-booking site (classification Confidential, RTO 24
+hours, holds patient names and phone numbers) runs a booking plug-in
+with a published exploit. The site is on the internet; there is no
+compensating control. With a method that scores internet exposure 4, a
+public exploit +0, Confidential 4, an RTO of 24 hours 4, and personal
+data at least 4: likelihood 4, impact 4, score 16. If the same plug-in
+ran on an internal staff rota system (Internal, RTO 72 hours, no
+personal data), likelihood would be 3 and impact 3, score 9: same flaw,
+a different risk.</p>
+<p><strong>Pitfalls that break a risk register.</strong></p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Pitfall</th>
+<th>What goes wrong</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Scoring the vulnerability, not the risk</td>
+<td>CVSS goes into the register as if it were risk; every critical CVE
+becomes a critical risk</td>
+<td>Use CVSS and exploit data as inputs to likelihood; take impact from
+the asset</td>
+</tr>
+<tr class="even">
+<td>Double counting</td>
+<td>The same fact raises both likelihood and impact</td>
+<td>Decide which scale each fact belongs to, and write it into the
+method</td>
+</tr>
+<tr class="odd">
+<td>Ignoring compensating controls</td>
+<td>Isolated systems look as risky as exposed ones</td>
+<td>Credit only documented, verified controls</td>
+</tr>
+<tr class="even">
+<td>Crediting undocumented controls</td>
+<td>"The firewall probably blocks it" lowers the score</td>
+<td>No evidence, no credit</td>
+</tr>
+<tr class="odd">
+<td>Anchoring</td>
+<td>The first score someone says becomes the answer</td>
+<td>Score from the rules, then discuss</td>
+</tr>
+<tr class="even">
+<td>Never re-scoring</td>
+<td>A risk scored last year keeps its old band after the exploit goes
+public</td>
+<td>Re-score on new facts and at a fixed interval</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="3-treating-risk">3. Treating risk</h2>
+<p>Every scored risk needs a decision. The four classic <strong>risk
+responses</strong> are:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Response</th>
+<th>What it means</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Mitigate (treat)</td>
+<td>Reduce likelihood or impact with a control</td>
+<td>Patch the portal; add MFA to the console</td>
+</tr>
+<tr class="even">
+<td>Transfer (share)</td>
+<td>Move some of the financial impact to a third party</td>
+<td>Cyber insurance; a contract clause with a provider</td>
+</tr>
+<tr class="odd">
+<td>Avoid</td>
+<td>Stop the activity that creates the risk</td>
+<td>Retire the unsupported kiosks</td>
+</tr>
+<tr class="even">
+<td>Accept</td>
+<td>Keep the risk knowingly, within appetite</td>
+<td>A Low risk on the marketing site, reviewed in 12 months</td>
+</tr>
+</tbody>
+</table></div>
+<p>CSF 2.0 ID.RA-06 asks that "risk responses are chosen, prioritized,
+planned, tracked, and communicated", and ID.RA-07 that "changes and
+exceptions are managed, assessed for risk impact, recorded, and tracked"
+(NIST, 2024). In practice that means a <strong>risk register</strong>
+row for each risk, with at least: the finding, the asset and its owner,
+likelihood, impact, score and band, the chosen response, the action and
+its due date, and the status.</p>
+<p><strong>Owners and appetite.</strong> A risk can only be accepted by
+someone with the authority to accept it, usually the asset's business
+owner, and only within the appetite the board has set. A SOC analyst
+never accepts a risk on the bank's behalf. Appetite is usually written
+as rules per band: which bands must be treated, by when, and who must be
+told. Lab 09 gives you Gulf Meridian Bank's rules.</p>
+<p><strong>Exceptions.</strong> When a fix is not possible in time (a
+vendor has no patch, a system cannot be restarted until a holiday), the
+owner can request an exception. A good exception names a compensating
+control, has an expiry date, and is re-assessed when it expires. An
+exception without an expiry date is an acceptance by the back door.</p>
+<h2 id="4-nist-csf-20-as-the-common-language">4. NIST CSF 2.0 as the
+common language</h2>
+<p>NIST's Cybersecurity Framework 2.0 organises cybersecurity outcomes
+into six <strong>functions</strong>: Govern (GV), Identify (ID), Protect
+(PR), Detect (DE), Respond (RS) and Recover (RC). Each function has
+<strong>categories</strong> and each category has
+<strong>subcategories</strong>, written as outcomes rather than as
+controls (NIST, 2024). Because it says <em>what</em> should be achieved
+rather than <em>how</em>, it works as a translation layer between
+technical findings and the many control frameworks and regulations a
+bank answers to.</p>
+<p>The categories you will use most when mapping SOC findings are:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Function</th>
+<th>Category</th>
+<th>Typical findings</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Govern</td>
+<td>GV.RM Risk Management Strategy; GV.OC Organizational Context</td>
+<td>No risk method; regulatory requirements not tracked</td>
+</tr>
+<tr class="even">
+<td>Identify</td>
+<td>ID.AM Asset Management; ID.RA Risk Assessment</td>
+<td>Unknown assets; vulnerabilities not recorded or prioritised</td>
+</tr>
+<tr class="odd">
+<td>Protect</td>
+<td>PR.AA Identity Management, Authentication, and Access Control</td>
+<td>Missing MFA, over-privileged roles, shared accounts</td>
+</tr>
+<tr class="even">
+<td>Protect</td>
+<td>PR.DS Data Security</td>
+<td>Unencrypted data, untested backups</td>
+</tr>
+<tr class="odd">
+<td>Protect</td>
+<td>PR.PS Platform Security</td>
+<td>Unpatched software, configuration drift, logging switched off</td>
+</tr>
+<tr class="even">
+<td>Protect</td>
+<td>PR.IR Technology Infrastructure Resilience</td>
+<td>Flat networks, no segmentation</td>
+</tr>
+<tr class="odd">
+<td>Detect</td>
+<td>DE.CM Continuous Monitoring; DE.AE Adverse Event Analysis</td>
+<td>Log sources missing from the SIEM; alerts not analysed</td>
+</tr>
+<tr class="even">
+<td>Respond</td>
+<td>RS.MA Incident Management; RS.AN Incident Analysis; RS.MI Incident
+Mitigation</td>
+<td>Slow containment; root cause not found</td>
+</tr>
+<tr class="odd">
+<td>Recover</td>
+<td>RC.RP Incident Recovery Plan Execution</td>
+<td>Restores fail or are slow</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Mapping a finding to subcategories.</strong> Read the
+finding, ask which outcome failed, and pick the subcategory whose
+wording describes that outcome. Usually one or two fit; listing six
+dilutes the message. Some examples with their exact wording (NIST,
+2024):</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Finding (example)</th>
+<th>Subcategory</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Critical patch not applied for 60 days</td>
+<td>PR.PS-02: Software is maintained, replaced, and removed commensurate
+with risk</td>
+<td>The software was not maintained in line with its risk</td>
+</tr>
+<tr class="even">
+<td>Server baseline has drifted from the approved configuration</td>
+<td>PR.PS-01: Configuration management practices are established and
+applied</td>
+<td>The configuration practice was not applied</td>
+</tr>
+<tr class="odd">
+<td>Audit logging off on servers</td>
+<td>PR.PS-04: Log records are generated and made available for
+continuous monitoring</td>
+<td>Logs are not generated</td>
+</tr>
+<tr class="even">
+<td>Administrator accounts without MFA</td>
+<td>PR.AA-03: Users, services, and hardware are authenticated</td>
+<td>Authentication is weaker than the risk requires</td>
+</tr>
+<tr class="odd">
+<td>Role with permissions beyond its job</td>
+<td>PR.AA-05: Access permissions … incorporate the principles of least
+privilege and separation of duties</td>
+<td>Least privilege is not applied</td>
+</tr>
+<tr class="even">
+<td>Backups never restore-tested</td>
+<td>PR.DS-11: Backups of data are created, protected, maintained, and
+tested</td>
+<td>The "tested" part fails</td>
+</tr>
+<tr class="odd">
+<td>SIEM missing a log source</td>
+<td>DE.CM-01: Networks and network services are monitored to find
+potentially adverse events</td>
+<td>Part of the network is not monitored</td>
+</tr>
+<tr class="even">
+<td>An incident was contained</td>
+<td>RS.MI-01: Incidents are contained</td>
+<td>The response outcome to evidence</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Profiles and tiers.</strong> CSF 2.0 lets an organisation
+describe its <strong>Current Profile</strong> (the outcomes it achieves
+today) and its <strong>Target Profile</strong> (the outcomes it aims
+for), and plan the gap between them. It also describes four
+<strong>Tiers</strong> that characterise how rigorous its risk
+governance and management are: Partial, Risk Informed, Repeatable and
+Adaptive (NIST, 2024). A mapped risk register is the raw material for a
+Current Profile: each open finding is evidence that a subcategory is not
+yet fully achieved.</p>
+<h2 id="5-the-uae-regulatory-lens">5. The UAE regulatory lens</h2>
+<p>A bank or hospital in the UAE answers to more than one framework.
+Mapping a finding to the right requirement turns "we should fix this"
+into "we are required to fix this", which changes the conversation with
+the business. The frameworks in this course's lens are:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Framework</th>
+<th>Who issues it and who it covers</th>
+<th>Where to read the current text</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>CBUAE information security requirements (CBUAE ISR in this
+course)</td>
+<td>The Central Bank of the UAE, for the financial institutions it
+licenses</td>
+<td>The CBUAE Rulebook, <a
+href="https://rulebook.centralbank.ae">https://rulebook.centralbank.ae</a></td>
+</tr>
+<tr class="even">
+<td>ADHICS (Abu Dhabi Healthcare Information and Cyber Security
+Standard)</td>
+<td>The Department of Health – Abu Dhabi, for healthcare entities in Abu
+Dhabi that handle health information</td>
+<td>The Department of Health website, <a
+href="https://www.doh.gov.ae">https://www.doh.gov.ae</a></td>
+</tr>
+<tr class="odd">
+<td>UAE Information Assurance Standard</td>
+<td>The UAE's national information assurance baseline, referenced for
+government and critical-sector entities</td>
+<td>The issuing authority's published text (your instructor provides the
+current version)</td>
+</tr>
+<tr class="even">
+<td>UAE PDPL: Federal Decree-Law No. 45 of 2021 on the Protection of
+Personal Data</td>
+<td>The UAE federal government; personal data processing, with stated
+exclusions</td>
+<td>The official UAE legislation portal, <a
+href="https://uaelegislation.gov.ae">https://uaelegislation.gov.ae</a></td>
+</tr>
+<tr class="odd">
+<td>PCI DSS v4.0.1</td>
+<td>The PCI Security Standards Council, for entities that store, process
+or transmit payment card data</td>
+<td><a
+href="https://www.pcisecuritystandards.org">https://www.pcisecuritystandards.org</a></td>
+</tr>
+</tbody>
+</table></div>
+<p>Three rules keep regulatory mapping honest:</p>
+<ol type="1">
+<li><strong>Cite from the text, never from memory.</strong> Regulations
+are revised, renumbered and reissued. A clause number quoted from an old
+slide deck or a vendor blog can be wrong, and a wrong citation in a
+report to a regulator is worse than none. Open the current official
+text, find the requirement, and quote its identifier and title as the
+text gives them. If you cannot find a requirement that fits, say
+so.</li>
+<li><strong>Map the outcome, not the keyword.</strong> A finding about
+untested backups maps to the regulation's requirement on backup and
+recovery testing, not to every requirement that mentions the word
+"backup". Use the CSF 2.0 subcategory you chose as the bridge: find the
+requirement that asks for the same outcome.</li>
+<li><strong>Check scope before you claim an obligation.</strong> Each
+instrument applies to defined entities and data. ADHICS applies to
+healthcare entities in Abu Dhabi, not to a Dubai bank; PCI DSS applies
+to the cardholder data environment, not to the marketing website. The
+PDPL's scope article lists categories of data and entities it does not
+apply to, and personal data governed by its own sector legislation may
+fall outside it, so read that article before you write "PDPL
+applies".</li>
+</ol>
+<p><strong>Personal data changes the stakes.</strong> When a finding
+involves personal data (customer statements, patient records, staff
+files), the consequences include legal obligations to protect the data
+and, after a breach, possible notification duties under the applicable
+law and the sector regulator's rules. That is why many risk methods,
+including Lab 09's, raise the impact floor for assets that hold personal
+data, and why a one-page report must say plainly whether personal data
+was involved.</p>
+<p><strong>Banking and healthcare side by side.</strong> Charter
+decision 6 lets each cohort run its GRC work as a bank (Gulf Meridian
+Bank: CBUAE ISR and PCI DSS) or as a hospital group (Al Noor Health:
+ADHICS). The method is identical: a CSF 2.0 subcategory first, then the
+sector requirement that asks for the same outcome, then the
+personal-data question. Lab 09 gives both columns so you can compare how
+the two sectors express the same control.</p>
+<h2 id="6-security-metrics-mttd-mttr-and-friends">6. Security metrics:
+MTTD, MTTR and friends</h2>
+<p>Executives and regulators ask two questions about security
+operations: how quickly do we notice an attack, and how quickly do we
+deal with it? The two metrics most SOCs report for them are:</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Metric</th>
+<th>Usual definition</th>
+<th>Start and stop</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>MTTD (mean time to detect)</td>
+<td>Average time from the start of malicious activity to its
+detection</td>
+<td>First malicious activity → alert or report that started the
+response</td>
+</tr>
+<tr class="even">
+<td>MTTR (mean time to respond, or to resolve, or to recover)</td>
+<td>Average time from detection to the end of the response</td>
+<td>Detection → resolution (or containment, or recovery)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Neither metric has one universal definition. "R" can mean respond,
+remediate, resolve or recover, and the stop point changes the value by
+days. The rule is therefore the same as for risk scoring: <strong>write
+the definition down, use it every time, and print it next to the
+number.</strong> Lab 09 defines MTTD as first activity to detection and
+MTTR as detection to resolution.</p>
+<p>Computing the mean is simple: subtract the two timestamps for each
+incident, convert to hours, add them, and divide by the number of
+incidents. Reading it well takes more care:</p>
+<ul>
+<li><strong>Means hide outliers.</strong> With four incidents detected
+after 2, 3, 6 and 61 hours, the mean is 18 hours, though three of the
+four were detected within 6 hours. Report the median, or the slowest
+case, next to the mean, and explain the outlier: it is usually the most
+useful lesson in the report.</li>
+<li><strong>Small samples swing.</strong> A quarter with four incidents
+can double or halve its MTTD because of one case. Show the number of
+incidents with the metric, and prefer trends over several periods.</li>
+<li><strong>The start time is often an estimate.</strong> First
+malicious activity is found during the investigation, sometimes weeks
+later. A metric built on it is only as good as the investigations behind
+it.</li>
+<li><strong>Detected by whom?</strong> An incident reported by a
+customer, a researcher or a regulator was not detected by the SOC. Many
+teams report the share of incidents detected internally as a separate
+metric.</li>
+</ul>
+<p>Other metrics that belong in an executive report are those that track
+risk treatment and control coverage: the number of open Critical and
+High risks and how many are past their due date, the share of systems
+sending logs to the SIEM, the share of privileged accounts with MFA, and
+the share of critical patches applied within their SLA. A good metric
+has an owner, a definition and a target, and it leads to a decision when
+it moves.</p>
+<h2 id="7-writing-the-one-page-executive-report">7. Writing the one-page
+executive report</h2>
+<p>A board member or chief executive has minutes, not hours. The
+one-page report exists to get a decision, so it is built backwards from
+the decisions you need.</p>
+<p><strong>Structure.</strong> A dependable layout, top to bottom:</p>
+<ol type="1">
+<li><strong>Bottom line first (two or three sentences).</strong> The
+overall position and the one thing you need: "Two Critical risks remain
+open, one of them the online banking portal. We ask the committee to
+approve an emergency change window this week."</li>
+<li><strong>What happened</strong> (for an incident report): one short
+paragraph in business terms: what was affected, whether customer or
+personal data was involved, whether it is contained.</li>
+<li><strong>Risk position:</strong> the number of risks per band, and
+the top risks in one line each, in business language, with owner and due
+date.</li>
+<li><strong>Metrics:</strong> MTTD and MTTR with their definitions, the
+number of incidents, the comparison with the previous period or the
+target, and one sentence of interpretation.</li>
+<li><strong>Decisions and support requested:</strong> numbered, each
+with a cost or effort, an owner and a date.</li>
+<li><strong>Regulatory and notification position:</strong> which
+obligations are engaged and what has been done or is due.</li>
+</ol>
+<p><strong>Language.</strong> Write for a reader who is intelligent and
+not technical. Translate every finding into its consequence: not "RCE in
+ESL-VULN-999 on WEB-07" but "a flaw that lets an attacker take over the
+online banking portal, which serves our retail customers". Use numbers,
+not adjectives ("five Critical risks", not "several serious issues").
+Name owners and dates. Avoid colour-only signals: a red cell means
+nothing on a black-and-white printout or to a colour-blind reader, so
+write the band in words.</p>
+<p><strong>What to leave out.</strong> Raw logs, tool names, IP
+addresses, CVE lists and ATT&amp;CK IDs belong in the technical
+appendix, not on the page. The page must stay true to them, and every
+number on it must be traceable to the register and the incident
+records.</p>
+<p><strong>Check before sending.</strong> Read the page as the
+recipient: can they say, after one reading, what the position is, what
+you need from them and by when? If not, rewrite the first paragraph.</p>
+<h2 id="case-study">Case study</h2>
+<p><strong>Capital One: a cloud data breach and a regulatory penalty for
+risk management (2019–2020).</strong> Capital One reported that on 19
+July 2019 it determined that an outside individual had gained
+unauthorised access to its systems; the access had occurred on 22 and 23
+March 2019. The issue was reported to the bank by an external security
+researcher through its Responsible Disclosure Program on 17 July 2019.
+Capital One described the cause as a configuration vulnerability, and
+stated that the incident affected approximately 100 million individuals
+in the United States and approximately 6 million in Canada. The data
+included credit card application data, about 140,000 US Social Security
+numbers, about 80,000 linked bank account numbers and about 1 million
+Canadian Social Insurance Numbers; the bank stated that no credit card
+account numbers or log-in credentials were compromised (Capital One,
+n.d.).</p>
+<p>On 6 August 2020 the US Office of the Comptroller of the Currency
+(OCC) assessed an $80 million civil money penalty against the bank. The
+OCC cited the bank's failure to establish effective risk assessment
+processes before migrating significant information technology operations
+to the public cloud, and its failure to correct the deficiencies in a
+timely manner; it found these to be unsafe or unsound practices and
+violations of the interagency information security standards. The OCC
+gave positive weight to the bank's customer notification and remediation
+efforts (OCC, 2020).</p>
+<p><strong>Lessons for GRC practice:</strong></p>
+<ol type="1">
+<li><strong>Regulators judge the process, not only the breach.</strong>
+The penalty was for failing to assess and manage risk before a major
+change. A documented, repeatable risk method (GV.RM-06, ID.RA-05) is
+evidence a regulator will ask for.</li>
+<li><strong>Detection time is a board-level number.</strong> About four
+months passed between the unauthorised access (March 2019) and the bank
+determining it had happened (July 2019), and the trigger was an outside
+researcher, not the bank's own monitoring. As an MTTD case, it would be
+both long and "not detected internally": the two numbers Section 6 says
+to report.</li>
+<li><strong>Change is when risk assessments matter most.</strong> A
+cloud migration changes the assets, the exposure and the controls at the
+same time. Re-scoring risks on change, not only once a year, is what the
+OCC found missing.</li>
+<li><strong>Notification and remediation count.</strong> The regulator
+credited the bank's notification and remediation. Reporting clearly and
+quickly, the subject of Lab 09's executive page, is part of the
+response, not an afterthought.</li>
+</ol>
+<p><strong>Discussion.</strong> If Gulf Meridian Bank's board asked,
+"Could we receive a penalty like this?", which three items from your Lab
+09 risk register and metrics would you show to answer, and what would
+you say about each in one sentence?</p>
+<h2 id="key-terms">Key terms</h2>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Term</th>
+<th>Definition</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Asset register</td>
+<td>The list of assets with owner, business service, data
+classification, RTO and whether they hold personal data</td>
+</tr>
+<tr class="even">
+<td>Likelihood / impact</td>
+<td>How probable it is that a threat exploits a weakness / how severe
+the consequence would be</td>
+</tr>
+<tr class="odd">
+<td>Risk score and band</td>
+<td>Likelihood × impact on a 1–25 scale, and the named band (Low to
+Critical) it falls in</td>
+</tr>
+<tr class="even">
+<td>Inherent / residual risk</td>
+<td>Risk before / after the controls you rely on</td>
+</tr>
+<tr class="odd">
+<td>Compensating control</td>
+<td>A documented control that reduces the risk when the primary fix is
+not in place</td>
+</tr>
+<tr class="even">
+<td>Risk appetite</td>
+<td>The level and type of risk the board is willing to accept, usually
+written as rules per band</td>
+</tr>
+<tr class="odd">
+<td>Risk response</td>
+<td>Mitigate, transfer, avoid or accept</td>
+</tr>
+<tr class="even">
+<td>Risk register</td>
+<td>The record of each risk, its score, owner, response, due date and
+status</td>
+</tr>
+<tr class="odd">
+<td>Exception</td>
+<td>A time-limited, owner-approved acceptance with a compensating
+control and an expiry date</td>
+</tr>
+<tr class="even">
+<td>CSF 2.0 subcategory</td>
+<td>A specific outcome, such as PR.AA-05, used to map findings to a
+common language</td>
+</tr>
+<tr class="odd">
+<td>Current / Target Profile</td>
+<td>The CSF outcomes an organisation achieves today / aims to
+achieve</td>
+</tr>
+<tr class="even">
+<td>RTO</td>
+<td>Recovery time objective: how quickly a service must be restored</td>
+</tr>
+<tr class="odd">
+<td>MTTD / MTTR</td>
+<td>Mean time to detect / mean time to respond (or resolve), with a
+stated definition</td>
+</tr>
+<tr class="even">
+<td>Bottom line up front</td>
+<td>Opening a report with the conclusion and the decision needed</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>A finding is a fact; a risk is a judgement of likelihood and impact
+for a specific asset. The same flaw can be a Low risk on one asset and a
+Critical risk on another.</li>
+<li>A risk method must be written and repeatable: likelihood from
+checkable facts (exposure, exploitation, compensating controls), impact
+from the asset (classification, RTO, personal data), a matrix and bands
+fixed in advance.</li>
+<li>Every risk gets an owner and a response (mitigate, transfer, avoid,
+accept) within the board's appetite; exceptions need compensating
+controls and expiry dates.</li>
+<li>NIST CSF 2.0 subcategories are the common language for mapping
+findings; pick the one or two whose wording describes the failed
+outcome.</li>
+<li>Map to CBUAE ISR, ADHICS, the UAE IA Standard, the PDPL or PCI DSS
+from the current official text, after checking scope; never quote a
+clause number from memory.</li>
+<li>MTTD and MTTR need written definitions; report the number of
+incidents, look for outliers, and say how incidents were detected.</li>
+<li>The executive page leads with the bottom line and the decisions
+needed, uses business language and numbers, and keeps technical detail
+in an appendix that every number can be traced to.</li>
+</ul>
+<h2 id="references">References</h2>
+<p>Capital One. (n.d.). <em>Information on the Capital One cyber
+incident</em>. Retrieved October 13, 2026, from <a
+href="https://www.capitalone.com/digital/facts2019/">https://www.capitalone.com/digital/facts2019/</a></p>
+<p>Central Bank of the UAE. (n.d.). <em>CBUAE Rulebook</em>. Retrieved
+October 13, 2026, from <a
+href="https://rulebook.centralbank.ae">https://rulebook.centralbank.ae</a></p>
+<p>CompTIA. (n.d.). <em>CompTIA Cybersecurity Analyst (CySA+) V4</em>.
+Retrieved October 13, 2026, from <a
+href="https://www.comptia.org/en-us/certifications/cybersecurity-analyst/v4/">https://www.comptia.org/en-us/certifications/cybersecurity-analyst/v4/</a></p>
+<p>Department of Health – Abu Dhabi. (n.d.). <em>Department of Health –
+Abu Dhabi</em>. Retrieved October 13, 2026, from <a
+href="https://www.doh.gov.ae">https://www.doh.gov.ae</a></p>
+<p>National Institute of Standards and Technology. (2024). <em>The NIST
+Cybersecurity Framework (CSF) 2.0</em> (NIST CSWP 29). <a
+href="https://doi.org/10.6028/NIST.CSWP.29">https://doi.org/10.6028/NIST.CSWP.29</a></p>
+<p>Office of the Comptroller of the Currency. (2020, August 6). <em>OCC
+assesses $80 million civil money penalty against Capital One</em> (News
+Release 2020-101). Retrieved October 13, 2026, from <a
+href="https://www.occ.gov/news-issuances/news-releases/2020/nr-occ-2020-101.html">https://www.occ.gov/news-issuances/news-releases/2020/nr-occ-2020-101.html</a></p>
+<p>PCI Security Standards Council. (n.d.). <em>PCI Security Standards
+Council</em>. Retrieved October 13, 2026, from <a
+href="https://www.pcisecuritystandards.org">https://www.pcisecuritystandards.org</a></p>
+<p>United Arab Emirates. (2021). <em>Federal Decree-Law No. 45 of 2021
+on the Protection of Personal Data</em>. UAE Legislation. Retrieved
+October 13, 2026, from <a
+href="https://uaelegislation.gov.ae">https://uaelegislation.gov.ae</a></p>
+<nav class="pn" aria-label="Lessons"><a href="S08-lab.html">← Lab 08 — Cloud and identity investigation</a><a href="S09-lab.html">Lab 09 — Risk, mapping and the executive page →</a></nav></main></body></html>
