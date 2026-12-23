@@ -9,11 +9,11 @@ By the end of the session, the learner will be able to:
 
 **Alignment.** NICE Framework Work Roles PD-WRL-001 Defensive Cybersecurity and PD-WRL-003 Incident Response · CompTIA CySA+ CS0-004 Domain 3.0 Incident Response and Management and Domain 4.0 Reporting and Communication, used as the reference blueprint (this course is not CySA+ exam preparation) · NIST SP 800-61 Rev. 3 and the NIST Cybersecurity Framework (CSF) 2.0 Respond (RS) and Recover (RC) functions · the UAE regulatory lens from Session 09.
 
-**Where this session sits.** Sessions 04 to 09 each trained one part of the job: hunting in a SIEM, reading network evidence, prioritising weaknesses, preserving evidence and building a timeline, investigating cloud and identity logs, and reporting risk to executives. The capstone puts them together under time pressure, in a team, on one incident. These notes are your capstone briefing: read them before Session 10, because the simulation starts as soon as the session opens.
+**Where this session sits.** Sessions 04 to 09 each trained one part of the job: hunting in a SIEM, reading network evidence, prioritising weaknesses, preserving evidence and building a timeline, investigating cloud and identity logs, and reporting risk to executives. The capstone puts them together under time pressure, in a team, on one incident. These notes are your capstone briefing: read them before Session 10, because the simulation starts on time. This is the one scheduled part of the course: when you have finished Session 09, ask for a date under **Lesson questions** on the Capstone lesson, and your instructor puts you in a team.
 
 ## 1. The capstone briefing
 
-The capstone is a live team simulation of a multi-stage intrusion at a fictional organisation: Gulf Meridian Bank for a banking cohort, or Al Noor Health for a healthcare cohort. Your instructor tells you which one at the start of the session. You work in a team as the organisation's incident response team, from the first alert to a briefing for the Chief Information Security Officer (CISO).
+The capstone is a live team simulation of a multi-stage intrusion at a fictional organisation: Gulf Meridian Bank for a banking team, or Al Noor Health for a healthcare team. Your instructor tells you which one at the start of the simulation. You work in a team as the organisation's incident response team, from the first alert to a briefing for the Chief Information Security Officer (CISO).
 
 The capstone has three parts:
 
@@ -38,7 +38,7 @@ The first release is a short first-alert brief: what fired, where and when. Ever
 
 ## 2. How the day runs
 
-Session 10 runs for four hours. About three and a half hours are the simulation itself, which the charter allocates as the session's lab time. A typical plan:
+The simulation day runs for four hours. About three and a half hours are the simulation itself, which the charter allocates as the session's lab time. A typical plan:
 
 | Time | What happens |
 |---|---|
@@ -50,9 +50,9 @@ An **inject** is a planned event that changes the situation: a second alert, a n
 
 The **CISO panel** is the last part of the simulation. Your team gives a two-minute briefing (what happened, what you did, what you recommend), then each member answers exactly two questions: one about the team's containment, eradication and recovery decisions, and one about communication. The panel plays senior people from the business, IT and compliance. They will push back: "Why did you take the payment server offline during business hours?" "How do you know the attacker has gone?" "Do we have to tell the regulator?"
 
-The **individual report** is written after the session, by the deadline your instructor sets. You may use your team's shared notes and the evidence, but the report, its analysis and its wording must be your own.
+The **individual report** is written after the simulation, by the deadline your instructor sets. You may use your team's shared notes and the evidence, but the report, its analysis and its wording must be your own.
 
-The **final exam** (the post-test) is released with Session 10. Your instructor tells you when the timed sitting runs.
+The **final exam** (the post-test) comes last. Take it in one sitting of 60 minutes when you have finished the course.
 
 ## 3. Roles in an incident team
 

@@ -2,14 +2,14 @@
 
 ## Welcome
 
-Cybersecurity 102 — Intermediate Cyber Defence Practitioner is a 40-hour, hands-on intermediate course. It runs as a virtual live cohort: 10 sessions of 4 hours (suggested schedule: two sessions a week over 5 weeks). Each session combines concept teaching, a real-world case study and a lab, and about 55% of the time is lab work. This lesson explains how the course works on the academy. Read it before Session 1.
+Cybersecurity 102 — Intermediate Cyber Defence Practitioner is a 40-hour, hands-on intermediate course. It is on demand and self-paced: you study the notes and do the labs in your own time, and videos are being added. Only the Session 10 capstone is scheduled: it is a team simulation, and your instructor sets the date. Each session combines concept notes, a real-world case study and a lab, and about 55% of the time is lab work. This lesson explains how the course works on the academy. Read it before Session 1.
 
 ## How the course is organised
 
 The course has 12 modules, shown in this order:
 
 - **Start here** — this lesson and the pre-test, in two parts: **Pre-test — part 1** and **Pre-test — part 2**.
-- **Session 01** to **Session 09** — one module per live session. Each module holds:
+- **Session 01** to **Session 09** — one module per session. Each module holds:
     - **Session NN notes** — the reading for the session: objectives, numbered sections, a case study, key terms, a summary and references.
     - **Lab NN** — the lab instructions, with the lab's evidence-pack files to download under the lesson.
     - **Session NN quiz** — 5 questions on the session.
@@ -17,22 +17,20 @@ The course has 12 modules, shown in this order:
 - **Session 10** — the capstone: **Session 10 notes: capstone briefing**, the **Capstone — incident simulation** lesson and the **Capstone report** practical.
 - **Final exam** — the rules for the final exam and its two parts.
 
-Your instructor may release modules week by week. A module you cannot open yet has not been released for your cohort.
-
-A typical session runs 240 minutes: a short warm-up, teaching blocks with a case study and a break, the lab and a wrap-up. You take the session quiz after class, before the next session. Lab time varies from 1 to 3.5 hours by session. Session 10 is almost entirely the capstone simulation.
+Work through the modules in this order, at your own pace. Allow about 4 hours for each session: the notes with their case study, the lab and the quiz. Lab time varies from 1 to 3.5 hours by session. Session 10 is almost entirely the capstone simulation: when you have finished Session 09, ask for a date under **Lesson questions** on the Capstone lesson, and your instructor puts you in a team.
 
 ## Your lab environment and the two routes
 
-You need a laptop with 16 GB RAM, 100 GB free disk space and virtualisation enabled in BIOS/UEFI, so that you can run lab virtual machines (VMs). Each lab tells you which VMs or tools it uses; your instructor confirms the versions before the session.
+You need a laptop with 16 GB RAM, 100 GB free disk space and virtualisation enabled in BIOS/UEFI, so that you can run lab virtual machines (VMs). Each lab tells you which VMs or tools it uses; ask your instructor if you are not sure which version to use.
 
 Every graded lab has two routes, and you can complete it either way:
 
 - **The tool route** uses real tools on your own isolated VMs or on the course's lab environment: for example Splunk, Zeek and Wireshark, a Sigma rule converter, a vulnerability scanner, or ATT&CK Navigator. Tool-route answers are judged against your own evidence: the searches, commands and output you paste, not a fixed answer.
-- **The evidence pack** uses synthetic files attached to the lab lesson, from the fictional Gulf Meridian Bank (and, for healthcare cohorts, Al Noor Health). You analyse them with jq, command-line tools or a spreadsheet, as each lab explains. Evidence-pack answers are judged against the pack.
+- **The evidence pack** uses synthetic files attached to the lab lesson, from the fictional Gulf Meridian Bank (or, if you choose the healthcare sector, Al Noor Health). You analyse them with jq, command-line tools or a spreadsheet, as each lab explains. Evidence-pack answers are judged against the pack.
 
 Each lab's evidence pack is an independent synthetic scenario at the same fictional bank: host addresses and external addresses are not consistent between packs, so do not link incidents across labs.
 
-Labs 08 and 09 use one evidence pack for both routes; the difference is the tool you analyse it with. In the capstone, your instructor releases the evidence during Session 10.
+Labs 08 and 09 use one evidence pack for both routes; the difference is the tool you analyse it with. In the capstone, your instructor releases the evidence during the scheduled simulation.
 
 ## Lab safety and the law
 
@@ -60,12 +58,12 @@ The academy issues your ESLabs Academy certificate of completion when you have c
 
 - The pre-test has 40 questions in two parts of 20, on the same blueprint as the final exam but with different questions.
 - Each part has a pass mark of 1%, so any attempt completes it: it records your starting point, it is not graded, and it does not count towards your course grade.
-- You take it at the start of Session 1, closed-book, when your instructor tells you to start, so that it measures what you know now. Comparing it with your final exam shows your progress.
+- Take it before you start Session 1, closed-book, so that it measures what you know now. Comparing it with your final exam shows your progress.
 
 ### Quizzes
 
-- Each session quiz has 5 multiple-choice questions and a pass mark of 80%. Take it after the session, open-book, before the next session.
-- The academy shuffles the order of the questions and of the answer options for every attempt, so your options may appear in a different order from a classmate's.
+- Each session quiz has 5 multiple-choice questions and a pass mark of 80%. Take it when you have finished the session's notes and lab, open-book, before you start the next session.
+- The academy shuffles the order of the questions and of the answer options for every attempt, so your options may appear in a different order from another learner's.
 - Each question has an explanation you can read after you submit. Use it to review.
 
 ### Lab deliverables and the Capstone report
@@ -88,6 +86,6 @@ The course uses CompTIA CySA+ CS0-004 as its reference blueprint and covers its 
 
 ## Getting help
 
-- Ask questions in the live sessions or in the discussion area of a lesson.
+- Ask questions in the discussion area of a lesson.
 - Your instructor reviews every lab deliverable and the Capstone report, and gives feedback on each.
 - If a lab step does not work, note the exact error message and ask your instructor. Do not weaken a security control to make a step work.

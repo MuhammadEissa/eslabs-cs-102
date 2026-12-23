@@ -40,7 +40,7 @@ Mapping: NICE Work Role PD-WRL-003 Incident Response · CySA+ CS0-004 Domain 3.0
 | Target | Your own Ubuntu Server VM with the OpenSSH server installed and running (the VM from Lab 06 is suitable) |
 | Snapshot | Taken in T1, reverted at the end of T7 if your instructor asks you to |
 | Evidence location | A folder you create for the lab; copy it to your own computer at the end of T4 |
-| Tools | Built-in Ubuntu commands only (`date`, `timedatectl`, `ps`, `ss`, `who`, `crontab`, `tar`, `sha256sum`, `journalctl`, `find`); your instructor confirms the Ubuntu release used |
+| Tools | Built-in Ubuntu commands only (`date`, `timedatectl`, `ps`, `ss`, `who`, `crontab`, `tar`, `sha256sum`, `journalctl`, `find`); ask your instructor if you are not sure which Ubuntu release to use |
 
 Each step gives the commands and the **shape** of the output. Your own values are what you record: tool-route answers are graded against your own pasted evidence.
 

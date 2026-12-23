@@ -32,7 +32,7 @@ Mapping: NICE Work Role PD-WRL-001 Defensive Cybersecurity · CySA+ CS0-004 Doma
 
 | Item | Value |
 |---|---|
-| Platform | Splunk Enterprise with BOTSv3 pre-indexed (your instructor confirms the Splunk version before class; newer versions can change field extractions) |
+| Platform | Splunk Enterprise with BOTSv3 pre-indexed (ask your instructor which Splunk version to use; newer versions can change field extractions) |
 | Index | `botsv3` |
 | Time range | All time: add `earliest=0` to every search (the dataset is historical) |
 | Sourcetypes used | `wineventlog` (Windows Security), `xmlwineventlog:microsoft-windows-sysmon/operational` (Sysmon), `stream:http`, `stream:dns` |
@@ -40,7 +40,7 @@ Mapping: NICE Work Role PD-WRL-001 Defensive Cybersecurity · CySA+ CS0-004 Doma
 | Optional, for the firewall pivot in Step 7 | Splunk Add-on for Cisco ASA 3.3.0 (the version listed for BOTSv3) |
 | Licence | Pre-indexed data does not count against licence volume |
 
-Setup (instructor, before the session): download BOTSv3 from GitHub, verify the MD5, extract it to `$SPLUNK_HOME/etc/apps`, install the add-ons above, restart Splunk, then run the smoke test in Step 1.
+Setup (before you start, on your own Splunk): download BOTSv3 from GitHub, verify the MD5, extract it to `$SPLUNK_HOME/etc/apps`, install the add-ons above, restart Splunk, then run the smoke test in Step 1.
 
 Each step gives the search and the **shape** of a correct result. Record your actual values in the worksheet: they are graded against your own pasted output. Field names come from the Windows and Sysmon add-ons and can differ by add-on version; Step 2 checks them, and if a name differs on your build, use the name your Step 2 discovery shows.
 
@@ -195,7 +195,7 @@ You receive three alert cards. Classify each as **True positive** (the rule matc
 | A2 — Encoded PowerShell | Sysmon EventCode 1, `powershell.exe` with `-enc` | Step 6 result, or a benign admin script if none |
 | A3 — Rare process pair | Parent/child pair seen < 3 times | Step 5 result chosen to be benign (e.g. a software updater) |
 
-On the tool route your instructor gives you the card values (host, account or process, time) from their own BOTSv3 run. Evidence-pack cards are in the next section.
+On the tool route, ask your instructor for the card values (host, account or process, time) from their own BOTSv3 run before you start, or use the evidence-pack cards. Evidence-pack cards are in the next section.
 
 **Triage write-up template (one per alert):**
 

@@ -29,7 +29,7 @@ Mapping: NICE Work Roles PD-WRL-006 Threat Analysis and PD-WRL-001 Defensive Cyb
 
 | Item | Value |
 |---|---|
-| Tool | ATT&CK Navigator, web version: https://mitre-attack.github.io/attack-navigator/ (no install). Your instructor confirms before class which ATT&CK versions the hosted instance offers |
+| Tool | ATT&CK Navigator, web version: https://mitre-attack.github.io/attack-navigator/ (no install). If you are not sure which ATT&CK version the hosted instance offers, ask your instructor |
 | ATT&CK content | Enterprise, version 19 (v19.2 is current on attack.mitre.org). Check every ID on attack.mitre.org; IDs you remember from older versions may have been revoked |
 | Input | `lab01_breach_report.txt` (attached), 14 tagged paragraphs P01–P14, of which seven are graded in Part A |
 | Output | Two layer files saved as JSON, and a text extract of each pasted into the worksheet |
