@@ -35,7 +35,7 @@ Mapping: NICE Work Role PD-WRL-001 Defensive Cybersecurity · CySA+ CS0-004 Doma
 | Wireshark and tshark | Current stable release from your distribution or wireshark.org; `capinfos` comes with it |
 | Zeek | A current release from zeek.org or your distribution's packages; `zeek-cut` comes with it |
 | sigma-cli | `python3 -m pip install sigma-cli` (or `pipx install sigma-cli`), then `sigma plugin install splunk` |
-| Capture | A public capture from the Stratosphere Laboratory datasets (https://www.stratosphereips.org/datasets-overview), chosen by your instructor, who gives you its file name, source URL and SHA-256 hash |
+| Capture | A public capture from the Stratosphere Laboratory datasets (https://www.stratosphereips.org/datasets-overview), chosen by your instructor. Ask for its file name, source URL and SHA-256 hash before you start, or use the evidence pack |
 
 Record your actual output in the worksheet: tool-route answers are graded against your own pasted evidence. Different Zeek and Wireshark versions can print slightly different fields; use what your build prints.
 
@@ -46,7 +46,7 @@ sha256sum capture.pcap
 capinfos capture.pcap
 ```
 
-Expected: `<sha256>  capture.pcap`, which must equal the hash your instructor gave you (stop and ask if it does not), then a summary with lines such as `Number of packets: <count>`, `First packet time: <time>`, `Last packet time: <time>` and `Capture duration: <seconds>`. Some dataset files are compressed or password-protected; your instructor tells you how to unpack yours.
+Expected: `<sha256>  capture.pcap`, which must equal the hash your instructor gave you (stop and ask if it does not), then a summary with lines such as `Number of packets: <count>`, `First packet time: <time>`, `Last packet time: <time>` and `Capture duration: <seconds>`. Some dataset files are compressed or password-protected; ask your instructor how to unpack yours.
 
 ### Step 2 — First look in Wireshark and tshark (≈15 min)
 

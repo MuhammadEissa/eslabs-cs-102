@@ -2,7 +2,7 @@
 
 ## Objectives
 
-This is a **practice lab**: it is not graded and has no deliverable to submit. In 90 minutes you review the fictional Gulf Meridian Bank's hybrid network the way an architecture reviewer would: read its zones and intended segmentation policy, test a week of observed firewall flows against that policy, rate what you find, and propose a redesign with a justified control for each change. Your instructor reviews the findings with the class at the end, and you can check your work against the debrief. The same skills are graded later in the course, in the capstone report.
+This is a **practice lab**: it is not graded and has no deliverable to submit. In 90 minutes you review the fictional Gulf Meridian Bank's hybrid network the way an architecture reviewer would: read its zones and intended segmentation policy, test a week of observed firewall flows against that policy, rate what you find, and propose a redesign with a justified control for each change. When you have finished, you can ask your instructor to go over your findings in the lesson's discussion area. The same skills are graded later in the course, in the capstone report.
 
 You work from two files attached to this lesson: `lab02_network.txt` (zones, a text diagram, hosts and the segmentation policy with its approved-flow table) and `lab02_flows.csv` (one row per observed flow). The tool route uses a spreadsheet and a diagramming tool; the evidence-pack route uses the same files with text commands or pen and paper. Each lab's evidence pack in this course is an independent synthetic scenario at the same fictional bank: host and external addresses are not consistent between packs, so do not link incidents across labs.
 
@@ -179,7 +179,7 @@ Steps 4–7 are the same on both routes: they are judgement, not tooling.
 
 ## Checkpoint questions
 
-Answer these for yourself; your instructor discusses them in the debrief.
+Answer these for yourself. If one is unclear, ask in the lesson's discussion area.
 
 1. Which zones can reach the core banking zone in the observed flows, and which of those paths are approved? What does the difference tell you?
 2. Pick one finding that breaks only P1 and one that breaks P1 and P2. Which is riskier, and why is "number of rules broken" a poor way to rank findings?
@@ -191,7 +191,7 @@ Answer these for yourself; your instructor discusses them in the debrief.
 
 ## Deliverable checklist
 
-This lab is practice and is **not graded**: there is nothing to submit on the platform. Keep your work for the debrief and for the capstone, where you will justify containment and architecture decisions to a mock CISO panel. Before the debrief, check that you have:
+This lab is practice and is **not graded**: there is nothing to submit on the platform. Keep your work for the capstone, where you will justify containment and architecture decisions to a mock CISO panel. Before you move on, check that you have:
 
 - A zone table with sensitivity, and the list of trust boundaries (Step 1).
 - Flow counts and the zone-to-zone matrix (Step 2).

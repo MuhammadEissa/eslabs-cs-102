@@ -47,10 +47,10 @@ baseline, <code>lab03_baseline.json</code>, attached to this lesson. Its
 controls are written in the bank's own words and informed by CIS
 Benchmark topics. Each control carries two mapping columns:
 <code>banking_mapping</code> (UAE IA Standard and CBUAE ISR control
-areas) and <code>healthcare_mapping</code> (ADHICS domains). Your cohort
-uses one of them: banking cohorts work as Gulf Meridian Bank; healthcare
-cohorts read the same estate as the fictional Al Noor Health and use the
-ADHICS column.</p>
+areas) and <code>healthcare_mapping</code> (ADHICS domains). Choose one
+sector and use its column: for banking, work as Gulf Meridian Bank; for
+healthcare, read the same estate as the fictional Al Noor Health and use
+the ADHICS column.</p>
 <p>Mapping: NICE Work Role PD-WRL-007 Vulnerability Analysis · CySA+
 CS0-004 Domain 2.0 Vulnerability Management · NIST CSF 2.0 PR.PS-01 ·
 CIS Benchmarks · UAE IA Standard, CBUAE ISR, ADHICS. The concepts behind
@@ -417,7 +417,7 @@ those failures is excused by an exception.</p>
 <pre class="bash"><code>jq -r &#39;.controls[] | [.id, .severity, .banking_mapping, .healthcare_mapping] | @tsv&#39; lab03_baseline.json</code></pre>
 <p>Expected:
 <code>&lt;control ID&gt; &lt;severity&gt; &lt;banking mapping&gt; &lt;healthcare mapping&gt;</code>
-rows. Use the column for your cohort's sector.</p>
+rows. Use the column for the sector you chose.</p>
 <p><strong>Spreadsheet instead of jq.</strong> Excel can open each JSON
 file through Get Data → From File → From JSON (Power Query); expand
 <code>controls</code>, <code>exceptions</code> and <code>hosts</code> →
@@ -568,7 +568,7 @@ Server and Ubuntu versions (<code>winver</code> or
 <li>B1–B5: each answer with the command or comparison that produced it
 and its output.</li>
 <li>C1: the five mapped findings and the five kinds of evidence, using
-your cohort's mapping column (banking or ADHICS).</li>
+your sector's mapping column (banking or ADHICS).</li>
 <li>Answers to checkpoint questions 1–8.</li>
 <li>Confirmation that you changed and assessed only your own lab VMs and
 restored your snapshots or the baseline after the drill.</li>

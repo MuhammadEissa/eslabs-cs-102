@@ -10,7 +10,7 @@ In two and a half hours you apply a server hardening baseline, prove each settin
 | O3.2 | Investigate configuration drift by comparing assessment output against the approved baseline | Analyse | Part B (P3–P5), Step 6, B1–B5 |
 | O3.3 | Identify the endpoint-hardening requirements in CBUAE ISR and the UAE IA Standard that a baseline must evidence | Remember | Part C (P6), C1 |
 
-The baseline is the fictional Gulf Meridian Bank's approved server baseline, `lab03_baseline.json`, attached to this lesson. Its controls are written in the bank's own words and informed by CIS Benchmark topics. Each control carries two mapping columns: `banking_mapping` (UAE IA Standard and CBUAE ISR control areas) and `healthcare_mapping` (ADHICS domains). Your cohort uses one of them: banking cohorts work as Gulf Meridian Bank; healthcare cohorts read the same estate as the fictional Al Noor Health and use the ADHICS column.
+The baseline is the fictional Gulf Meridian Bank's approved server baseline, `lab03_baseline.json`, attached to this lesson. Its controls are written in the bank's own words and informed by CIS Benchmark topics. Each control carries two mapping columns: `banking_mapping` (UAE IA Standard and CBUAE ISR control areas) and `healthcare_mapping` (ADHICS domains). Choose one sector and use its column: for banking, work as Gulf Meridian Bank; for healthcare, read the same estate as the fictional Al Noor Health and use the ADHICS column.
 
 Mapping: NICE Work Role PD-WRL-007 Vulnerability Analysis · CySA+ CS0-004 Domain 2.0 Vulnerability Management · NIST CSF 2.0 PR.PS-01 · CIS Benchmarks · UAE IA Standard, CBUAE ISR, ADHICS. The concepts behind every step are in the Session 03 notes.
 
@@ -270,7 +270,7 @@ Expected: `<count> <platform>` rows (hosts per platform), then `<count> <control
 jq -r '.controls[] | [.id, .severity, .banking_mapping, .healthcare_mapping] | @tsv' lab03_baseline.json
 ```
 
-Expected: `<control ID> <severity> <banking mapping> <healthcare mapping>` rows. Use the column for your cohort's sector.
+Expected: `<control ID> <severity> <banking mapping> <healthcare mapping>` rows. Use the column for the sector you chose.
 
 **Spreadsheet instead of jq.** Excel can open each JSON file through Get Data → From File → From JSON (Power Query); expand `controls`, `exceptions` and `hosts` → `results` into tables, then join results to controls on the control ID with a lookup and add a column with your verdict. Or run P3 once and open `lab03_compare.tsv` in any spreadsheet.
 
@@ -316,6 +316,6 @@ Submit the **Lab 03 deliverable** (paste text only; no screenshots or file uploa
 - The route you used for Part A, and on the tool route the Windows Server and Ubuntu versions (`winver` or `Get-ComputerInfo`, and `lsb_release -a`).
 - A1: the comparison tables with command output pasted as text.
 - B1–B5: each answer with the command or comparison that produced it and its output.
-- C1: the five mapped findings and the five kinds of evidence, using your cohort's mapping column (banking or ADHICS).
+- C1: the five mapped findings and the five kinds of evidence, using your sector's mapping column (banking or ADHICS).
 - Answers to checkpoint questions 1–8.
 - Confirmation that you changed and assessed only your own lab VMs and restored your snapshots or the baseline after the drill.

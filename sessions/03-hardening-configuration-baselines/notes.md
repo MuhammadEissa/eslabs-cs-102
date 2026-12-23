@@ -207,7 +207,7 @@ Objective O3.3 asks you to recognise which hardening requirements a UAE bank or 
 
 **CBUAE Information Security Regulation.** Banks licensed by the Central Bank of the UAE must also meet the CBUAE's information security requirements. For a hardening baseline, examiners look for evidence in the same areas: access control, logging and monitoring, network security, and patch and vulnerability management. Map each baseline control to the CBUAE requirement your bank's compliance team has identified, using the current regulation text.
 
-**ADHICS (healthcare variant).** Healthcare entities in Abu Dhabi follow the Abu Dhabi Healthcare Information and Cyber Security Standard issued by the Department of Health. A hospital's server baseline maps to its access control, operations management, communications and systems acquisition, development and maintenance domains in the same way. The lab's `healthcare_mapping` column lets a healthcare cohort run the exercise as the fictional Al Noor Health.
+**ADHICS (healthcare variant).** Healthcare entities in Abu Dhabi follow the Abu Dhabi Healthcare Information and Cyber Security Standard issued by the Department of Health. A hospital's server baseline maps to its access control, operations management, communications and systems acquisition, development and maintenance domains in the same way. The lab's `healthcare_mapping` column lets you do the exercise as the fictional Al Noor Health.
 
 **PCI DSS v4.0.1.** Where a bank stores, processes or transmits card data, PCI DSS Requirement 2 asks for secure configurations of all system components, including documented configuration standards consistent with industry-accepted hardening standards or vendor recommendations.
 

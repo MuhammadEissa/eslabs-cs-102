@@ -5,7 +5,7 @@ Follow the Lab 09 lesson, then copy this template into your answer and fill ever
 Both routes use the same two files (lab09_assets.csv, lab09_findings.csv). Tool route = spreadsheet workflow; Evidence pack = by hand with a calculator.
 Route used (delete one): Tool route / Evidence pack
 Tool route only: spreadsheet application and version:
-Sector of your cohort (delete one): Banking (Gulf Meridian Bank) / Healthcare (Al Noor Health)
+Sector you chose (delete one): Banking (Gulf Meridian Bank) / Healthcare (Al Noor Health)
 
 RISK REGISTER
 Q1. Formulas used (tool route) or the rule applied per value (by hand):

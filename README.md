@@ -4,6 +4,8 @@ Work the way a junior analyst does: hunt in a SIEM, write a Sigma rule, rebuild 
 
 **[Open the course page](https://muhammadeissa.github.io/eslabs-cs-102/)** · **[Student handbook (PDF)](handbook/CS102-Student-Handbook.pdf)** · **[Course on ESLabs Academy](https://eslabs.academy/courses/cybersecurity-102)**
 
+> **Format:** This course is on demand and self-paced: text lessons and labs, with videos being added. There are no live classes. Only the Session 10 capstone is scheduled: it is a team simulation, and your instructor sets the date.
+
 ## Sessions
 
 | | Session | Practice |

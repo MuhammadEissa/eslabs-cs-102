@@ -145,7 +145,7 @@ Three rules keep regulatory mapping honest:
 
 **Personal data changes the stakes.** When a finding involves personal data (customer statements, patient records, staff files), the consequences include legal obligations to protect the data and, after a breach, possible notification duties under the applicable law and the sector regulator's rules. That is why many risk methods, including Lab 09's, raise the impact floor for assets that hold personal data, and why a one-page report must say plainly whether personal data was involved.
 
-**Banking and healthcare side by side.** Charter decision 6 lets each cohort run its GRC work as a bank (Gulf Meridian Bank: CBUAE ISR and PCI DSS) or as a hospital group (Al Noor Health: ADHICS). The method is identical: a CSF 2.0 subcategory first, then the sector requirement that asks for the same outcome, then the personal-data question. Lab 09 gives both columns so you can compare how the two sectors express the same control.
+**Banking and healthcare side by side.** You can do the course's GRC work as a bank (Gulf Meridian Bank: CBUAE ISR and PCI DSS) or as a hospital group (Al Noor Health: ADHICS). The method is identical: a CSF 2.0 subcategory first, then the sector requirement that asks for the same outcome, then the personal-data question. Lab 09 gives both columns so you can compare how the two sectors express the same control.
 
 ## 6. Security metrics: MTTD, MTTR and friends
 

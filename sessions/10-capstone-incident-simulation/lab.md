@@ -9,7 +9,7 @@ In about three and a half hours your team responds to one multi-stage intrusion 
 | O10.1 | Respond end-to-end to a simulated multi-stage intrusion: detect, investigate, contain, report | Create | Stages 1–4, report sections 1–3 and 6 |
 | O10.2 | Justify containment, eradication and recovery decisions to a mock CISO panel | Evaluate | Stage 5 (panel), report sections 4–5 |
 
-The capstone integrates Sessions 04 to 09. Read the Session 10 notes (your capstone briefing) before the session.
+The capstone integrates Sessions 04 to 09. Read the Session 10 notes (your capstone briefing) before the simulation. Your instructor schedules the simulation: when you have finished Session 09, ask for a date under **Lesson questions** on the Capstone lesson, and your instructor puts you in a team.
 
 Mapping: NICE Work Roles PD-WRL-001 Defensive Cybersecurity and PD-WRL-003 Incident Response · CySA+ CS0-004 Domains 3.0 Incident Response and Management and 4.0 Reporting and Communication · NIST SP 800-61 Rev. 3 and CSF 2.0 Respond (RS) and Recover (RC).
 
@@ -71,7 +71,7 @@ Mapping: NICE Work Roles PD-WRL-001 Defensive Cybersecurity and PD-WRL-003 Incid
 
 ## No tools? Use the evidence pack
 
-The capstone evidence pack is the same for every route: your instructor adds it to this lesson or hands it out in stages during Session 10, starting with the first-alert brief. Each file uses a format from an earlier lab, so you can analyse it with the methods from that lab's evidence-pack route:
+The capstone evidence pack is the same for every route: your instructor sends it to your team in stages during the simulation, starting with the first-alert brief. Each file uses a format from an earlier lab, so you can analyse it with the methods from that lab's evidence-pack route:
 
 | Evidence format | Method |
 |---|---|
@@ -102,5 +102,5 @@ Submit the **Capstone report** practical, written by you alone (paste text only;
 - All six template sections: executive summary; detection and triage; investigation and timeline; containment, eradication and recovery; executive communication; control and regulatory mapping.
 - Every finding with the evidence item, search or command that produced it, pasted as text.
 - A UTC timeline with one line per stage, each with its evidence item and an ATT&CK v19 technique checked on attack.mitre.org.
-- The sector mapping your cohort uses: CBUAE ISR (and PCI DSS v4.0.1 where card data is involved) for the bank, or ADHICS for the hospital, plus the UAE PDPL question, with identifiers taken from the current text your instructor supplies.
+- The sector mapping your team uses: CBUAE ISR (and PCI DSS v4.0.1 where card data is involved) for the bank, or ADHICS for the hospital, plus the UAE PDPL question, with identifiers taken from the current text your instructor supplies.
 - The safety confirmation at the end of the template.

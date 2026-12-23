@@ -10,7 +10,7 @@ In 90 minutes you turn a findings register like those you met in earlier labs in
 | O9.2 | Map technical findings to NIST CSF 2.0 subcategories and to CBUAE ISR / ADHICS / UAE PDPL requirements | Analyse | Step 5, Q3 |
 | O9.3 | Write a one-page executive risk and incident report with metrics (MTTD, MTTR) | Create | Steps 6–7, Q4–Q5 |
 
-**Choose your sector.** Your cohort runs this lab either as **Gulf Meridian Bank** (banking: CBUAE ISR, with PCI DSS where card data is involved) or as **Al Noor Health** (healthcare: ADHICS), as your instructor announces. The scores are the same for both: each asset in `lab09_assets.csv` has a `healthcare_equivalent` column naming the matching Al Noor Health system, so a healthcare cohort reads "Electronic health record (EHR) system" where the bank reads "Core banking system". Only the regulatory mapping column in Step 5, and the organisation named in your report, change.
+**Choose your sector.** Do this lab either as **Gulf Meridian Bank** (banking: CBUAE ISR, with PCI DSS where card data is involved) or as **Al Noor Health** (healthcare: ADHICS). Pick the sector closer to your work. The scores are the same for both: each asset in `lab09_assets.csv` has a `healthcare_equivalent` column naming the matching Al Noor Health system, so for healthcare you read "Electronic health record (EHR) system" where the bank reads "Core banking system". Only the regulatory mapping column in Step 5, and the organisation named in your report, change.
 
 Mapping: NICE Work Role OG-WRL-012 Security Control Assessment · CySA+ CS0-004 Domains 2.0 Vulnerability Management and 4.0 Reporting and Communication · NIST CSF 2.0 GV.RM-06, ID.RA-04, ID.RA-05, ID.RA-06, ID.AM-05 and GV.OC-03. The concepts behind every step are in the Session 09 notes.
 
@@ -136,7 +136,7 @@ For every Critical and High finding, fill one row of the mapping table:
 |---|---|---|---|---|
 | `<finding_id>` | `<ID>: <wording>` | `<requirement>` or "no matching requirement found" | `<control>` or "no matching control found" | `<yes/no>`: `<one sentence>` |
 
-Fill the column for your cohort's sector; filling both is optional practice. Choose the CSF 2.0 subcategory first (notes, section 4: pick the one or two whose wording describes the outcome that failed), then find the requirement in the regulation that asks for the same outcome (notes, section 5). For a bank finding that touches card data, you may add the PCI DSS v4.0.1 requirement as well.
+Fill the column for the sector you chose; filling both is optional practice. Choose the CSF 2.0 subcategory first (notes, section 4: pick the one or two whose wording describes the outcome that failed), then find the requirement in the regulation that asks for the same outcome (notes, section 5). For a bank finding that touches card data, you may add the PCI DSS v4.0.1 requirement as well.
 
 Where to find the texts: the CBUAE Rulebook at https://rulebook.centralbank.ae; ADHICS on the Department of Health – Abu Dhabi website, https://www.doh.gov.ae; the UAE PDPL (Federal Decree-Law No. 45 of 2021) on https://uaelegislation.gov.ae; the CSF 2.0 core in NIST CSWP 29 (https://doi.org/10.6028/NIST.CSWP.29). Your instructor may supply copies; use the version your instructor names, and write the version or date you used in the deliverable.
 
@@ -221,7 +221,7 @@ Answer these in the worksheet, in two to four sentences each.
 
 Submit the **Lab 09 deliverable** (paste text only; no screenshots or file uploads) with:
 
-- The route you used (spreadsheet application and version, or by hand) and your cohort's sector (banking or healthcare).
+- The route you used (spreadsheet application and version, or by hand) and the sector you chose (banking or healthcare).
 - Q1: the full risk register (every finding with likelihood, impact, score and band) and the count per band, with the formulas or the rule applied per value.
 - Q2: the top five with response, owner, action and due date, the tie-break explanation and your view on one score.
 - Q3: the mapping table for every Critical and High finding, with the version or date of each regulatory text you used.
