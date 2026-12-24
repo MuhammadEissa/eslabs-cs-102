@@ -2,7 +2,7 @@
 
 ## Welcome
 
-Cybersecurity 102 — Intermediate Cyber Defence Practitioner is a 40-hour, hands-on intermediate course. It is on demand and self-paced: you study the notes and do the labs in your own time, and videos are being added. Only the Session 10 capstone is scheduled: it is a team simulation, and your instructor sets the date. Each session combines concept notes, a real-world case study and a lab, and about 55% of the time is lab work. This lesson explains how the course works on the academy. Read it before Session 1.
+Cybersecurity 102 — Intermediate Cyber Defence Practitioner is a 40-hour, hands-on intermediate course. It is on demand and self-paced: you study the notes and do the labs in your own time, and every lesson has a video. Only the Session 10 capstone is scheduled: it is a team simulation, and your instructor sets the date. Each session combines concept notes, a real-world case study and a lab, and about 55% of the time is lab work. This lesson explains how the course works on the academy. Read it before Session 1.
 
 ## How the course is organised
 
